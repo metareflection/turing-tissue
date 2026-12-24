@@ -4,14 +4,16 @@ This tutorial walks through how **Turing-Tissue** compiles high-level dataflow p
 
 By the end, you will understand every layer of the stack:
 
-1. **The zero-drift architecture** (how the exact TypeScript checked by Dafny runs live in the browser)
-2. **Layer 1:** Self-stabilizing morphogenetic pole election and the Ghost-Root Lyapunov proof
-3. **Layer 2:** Manhattan geodesic cancellation (`morphCoordDiff`) for undistorted scale-invariant organs
-4. **Layer 3:** Compiling declarative DAGs into self-stabilizing signal waves that route around wounds
-5. **Layer 4:** Local Byzantine fault masking (`majority5`) under continuous radiation
-6. **The LemmaScript → Dafny additions-only proof workflow**
-7. **The simulation engine, live Lyapunov oracle, and browser Observatory**
-8. **How to extend Turing-Tissue** (adding a new verified opcode, topology, or lens)
+1. [**Architecture:**](#1-architecture-four-layers-one-verified-source-of-truth) How the exact TypeScript checked by Dafny runs live in the browser
+2. [**Layer 1:**](#2-layer-1-self-stabilizing-pole-election--ghost-root-flushing) Self-stabilizing morphogenetic pole election and the Ghost-Root Lyapunov proof
+3. [**Layer 2:**](#3-layer-2-morphogenesis--the-manhattan-geodesic-discovery) Manhattan geodesic cancellation (`morphCoordDiff`) for undistorted scale-invariant organs
+4. [**Layer 3:**](#4-layer-3-compiling-dags-into-self-stabilizing-signal-waves) Compiling declarative DAGs into self-stabilizing signal waves that route around wounds
+5. [**Layer 4:**](#5-layer-4-continuous-byzantine-radiation-masking) Local Byzantine fault masking (`majority5`) under continuous radiation
+6. [**The LemmaScript → Dafny Verification Workflow:**](#6-the-lemmascript--dafny-verification-workflow) Additions-only multi-step proofs and `lsc regen`
+7. [**Simulation Engine & Zero-Build UI:**](#7-simulation-engine-twin-overrides--zero-build-ui) Twin input masks, live Lyapunov oracle, and the Canvas Observatory
+8. [**Guided Experiments:**](#8-guided-experiments-to-run-in-the-observatory) Four live surgical experiments to try in the browser
+9. [**Extending Turing-Tissue:**](#9-extending-turing-tissue) Adding a new verified opcode, hex topology, or stateful synchronizer
+10. [**Further Reading:**](#10-further-reading) Five foundational starting points behind the core ideas
 
 ---
 
