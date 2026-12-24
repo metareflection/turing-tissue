@@ -5,8 +5,8 @@
   "description": "Verified self-healing spatial computing: compile high-level DAG programs into morphogenetic cellular tissues backed by machine-checked Dafny self-stabilization proofs.",
   "type": "module",
   "scripts": {
-    "verify": "lsc check --backend=dafny src/core/tissueKernel.ts",
-    "regen": "lsc regen --backend=dafny src/core/tissueKernel.ts",
+    "verify": "lsc check src/core/tissueKernel.ts",
+    "regen": "lsc regen src/core/tissueKernel.ts",
     "test": "node --experimental-strip-types test/verify_and_test.ts",
     "build": "node scripts/build.mjs",
     "dev": "node scripts/serve.mjs",

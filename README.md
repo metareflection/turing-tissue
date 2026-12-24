@@ -51,7 +51,7 @@ npm test
 
 # 4. Re-verify the Dafny proofs & LemmaScript additions-only invariant
 dafny verify src/core/tissueKernel.dfy
-lsc gen-check --backend=dafny src/core/tissueKernel.ts
+lsc gen-check src/core/tissueKernel.ts
 ```
 
 ## Architecture
