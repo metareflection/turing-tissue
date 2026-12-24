@@ -41,10 +41,13 @@ Zero external `node_modules` required (uses Node.js ≥ 22 built-in TypeScript t
 # 1. Launch the interactive Surgical Observatory (http://127.0.0.1:4173)
 npm run dev
 
-# 2. Run the 10-scenario self-stabilization & surgical survival test suite
+# 2. Build a subpath-safe static site into dist/ (for GitHub Pages, Cloudflare Pages, etc.)
+npm run build
+
+# 3. Run the 10-scenario self-stabilization & surgical survival test suite
 npm test
 
-# 3. Re-verify the Dafny proofs & LemmaScript additions-only invariant
+# 4. Re-verify the Dafny proofs & LemmaScript additions-only invariant
 dafny verify src/core/tissueKernel.dfy
 lsc gen-check --backend=dafny src/core/tissueKernel.ts
 ```
