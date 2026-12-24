@@ -1,0 +1,14 @@
+{
+  "name": "turing-tissue",
+  "private": true,
+  "version": "0.1.0",
+  "description": "Verified self-healing spatial computing: compile high-level DAG programs into morphogenetic cellular tissues backed by machine-checked Dafny self-stabilization proofs.",
+  "type": "module",
+  "scripts": {
+    "verify": "lsc check --backend=dafny src/core/tissueKernel.ts",
+    "regen": "lsc regen --backend=dafny src/core/tissueKernel.ts",
+    "test": "node --experimental-strip-types test/verify_and_test.ts",
+    "dev": "node scripts/serve.mjs",
+    "start": "node scripts/serve.mjs"
+  }
+}

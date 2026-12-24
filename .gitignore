@@ -1,0 +1,14 @@
+# Dependencies / build
+node_modules
+dist
+
+# OS / logs
+.DS_Store
+*.log
+
+# LemmaScript transient run logs & regen scratch anchors
+.lemmascript/
+*.dfy.base
+*.dfy.merged
+
+# NOTE: src/core/*.dfy and src/core/*.dfy.gen are intentionally tracked.

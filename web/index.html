@@ -1,0 +1,255 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Turing-Tissue — Verified Self-Healing Spatial Computer</title>
+  <link rel="stylesheet" href="/style.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <!-- Top Observatory Header -->
+    <header class="topbar">
+      <div class="brand">
+        <div class="brand-glyph" aria-hidden="true">
+          <span class="pulse-ring"></span>
+          <span class="pulse-core"></span>
+        </div>
+        <div>
+          <div class="brand-title">TURING-TISSUE</div>
+          <div class="brand-sub">Verified Self-Healing Spatial Computing · Dijkstra × Turing × Levin</div>
+        </div>
+      </div>
+
+      <div class="topbar-center">
+        <div class="lens-group" role="tablist" aria-label="Microscopy Lenses">
+          <button class="lens-btn active" data-lens="anatomy" title="Key 1">1 · Anatomy &amp; Signals</button>
+          <button class="lens-btn" data-lens="morphogen" title="Key 2">2 · Morphogen Fields</button>
+          <button class="lens-btn" data-lens="wave" title="Key 3">3 · Signal Wavefront</button>
+          <button class="lens-btn" data-lens="lyapunov" title="Key 4">4 · Lyapunov Proof</button>
+        </div>
+      </div>
+
+      <div class="topbar-right">
+        <div class="verified-pill" title="src/core/tissueKernel.ts machine-checked via LemmaScript → Dafny 4.11">
+          <span class="dot-verified"></span>
+          <span>DAFNY · 75 PROOFS · 0 ERRORS</span>
+        </div>
+        <div id="health-pill" class="health-pill healthy">✓ CONVERGED</div>
+      </div>
+    </header>
+
+    <!-- Main Workspace -->
+    <main class="workspace">
+      <!-- Left / Center Microscopy Stage -->
+      <section class="stage-pane">
+        <!-- Surgical Toolbar -->
+        <div class="stage-toolbar">
+          <div class="tool-group">
+            <span class="group-label">SURGERY</span>
+            <button class="tool-btn active" data-tool="scalpel" title="Slice tissue cleanly (Key Q)">✂ Scalpel</button>
+            <button class="tool-btn" data-tool="punch" title="Ablate circular wound (Key W)">◌ Punch</button>
+            <button class="tool-btn" data-tool="chaos" title="Inject Ghost Roots & memory chaos (Key E)">⚡ Chaos</button>
+            <button class="tool-btn" data-tool="graft" title="Paint live cells / Chimera bridge (Key R)">✚ Graft</button>
+            <button class="tool-btn" data-tool="inspect" title="Inspect local cell registers (Key T)">◎ Probe</button>
+          </div>
+
+          <div class="action-group">
+            <button class="action-btn accent-cyan" id="btn-bisect" title="Planarian vertical bisection into 2 independent Twin Computers">✂ Bisect Twins</button>
+            <button class="action-btn accent-amber" id="btn-hole" title="Excise central wound and watch waves reroute">◌ Punch Hole</button>
+            <button class="action-btn accent-rose" id="btn-nuke" title="Inject Ghost Roots & corrupt EVERY cell's memory">⚡ Nuke Memory</button>
+            <button class="action-btn" id="btn-reset" title="Restore intact organic tissue sheet">↺ Reset</button>
+          </div>
+        </div>
+
+        <!-- Secondary Controls: Playback, Mitosis, Radiation, Wave Channel -->
+        <div class="stage-subbar">
+          <div class="playback-group">
+            <button class="mini-btn" id="btn-play-pause">⏸ Pause</button>
+            <button class="mini-btn" id="btn-step">Step +1</button>
+            <label class="inline-slider">
+              <span>Speed</span>
+              <input type="range" id="speed-slider" min="1" max="8" value="2" />
+              <span id="speed-val">2×</span>
+            </label>
+          </div>
+
+          <div class="bio-toggles">
+            <button class="toggle-chip" id="btn-mitosis" aria-pressed="false">🧬 Mitosis: OFF</button>
+            <button class="toggle-chip" id="btn-radiation" aria-pressed="false">☢ Radiation: 0%</button>
+            <button class="toggle-chip active" id="btn-byzantine" aria-pressed="true" title="Verified majority5 Byzantine filter during radiation">🛡 majority5: ON</button>
+            <span class="tick-readout">Tick <strong id="tick-count">0</strong></span>
+          </div>
+        </div>
+
+        <!-- Channel selector bar (shown in Signal Wavefront lens) -->
+        <div class="channel-bar hidden" id="channel-bar">
+          <span class="group-label">INSPECT CHANNEL</span>
+          <div id="channel-pills" class="channel-pills"></div>
+        </div>
+
+        <!-- Dark-Field Microscopy Canvas -->
+        <div class="canvas-frame" id="canvas-frame">
+          <canvas id="tissue-canvas"></canvas>
+          <div class="canvas-hint" id="canvas-hint">
+            Drag with <strong>Scalpel</strong> to slice tissue in half · Try <strong>Bisect Twins</strong> or <strong>Nuke Memory</strong>
+          </div>
+        </div>
+
+        <!-- Bottom Live Proof Telemetry Strip -->
+        <div class="telemetry-strip">
+          <div class="metric-card">
+            <div class="metric-label">ORGANISMS</div>
+            <div class="metric-value" id="m-organisms">1</div>
+            <div class="metric-sub" id="m-cells">0 live cells</div>
+          </div>
+          <div class="metric-card">
+            <div class="metric-label">GHOST LYAPUNOV Φ</div>
+            <div class="metric-value" id="m-ghosts">0</div>
+            <div class="metric-sub" id="m-ghost-dist">All ghosts flushed</div>
+          </div>
+          <div class="metric-card">
+            <div class="metric-label">MORPHOGEN TREE</div>
+            <div class="metric-value" id="m-pole">100%</div>
+            <div class="metric-sub">4-pole exact geodesic</div>
+          </div>
+          <div class="metric-card">
+            <div class="metric-label">SIGNAL SPEC MATCH</div>
+            <div class="metric-value" id="m-signal">100%</div>
+            <div class="metric-sub">vs. verified evalDAG</div>
+          </div>
+          <div class="metric-card spark-card">
+            <div class="metric-label">CONVERGENCE TRACE</div>
+            <canvas id="spark-canvas" width="160" height="36"></canvas>
+          </div>
+        </div>
+      </section>
+
+      <!-- Right Observatory Sidebar -->
+      <aside class="sidebar">
+        <!-- Per-Organism Live Output Monitor -->
+        <div class="panel organisms-panel">
+          <div class="panel-header">
+            <span>LIVING COMPUTERS</span>
+            <span class="panel-badge" id="org-summary-badge">1 active</span>
+          </div>
+          <div id="organisms-list" class="organisms-list"></div>
+        </div>
+
+        <!-- Sidebar Tabs -->
+        <div class="sidebar-tabs" role="tablist">
+          <button class="side-tab active" data-tab="compiler">Programs &amp; DSL</button>
+          <button class="side-tab" data-tab="proofs">Dafny Proofs</button>
+          <button class="side-tab" data-tab="cell">Cell Probe</button>
+        </div>
+
+        <!-- Tab 1: Programs, Inputs & Live DSL Compiler -->
+        <div class="tab-content active" id="tab-compiler">
+          <div class="panel">
+            <div class="panel-header"><span>COMPILED TISSUE PROGRAMS</span></div>
+            <div id="preset-list" class="preset-list"></div>
+          </div>
+
+          <div class="panel">
+            <div class="panel-header">
+              <span id="inputs-header">INPUT ORGANS (GLOBAL)</span>
+              <button class="text-btn hidden" id="btn-clear-twin-select">Use Global</button>
+            </div>
+            <div id="inputs-grid" class="inputs-grid"></div>
+          </div>
+
+          <div class="panel dsl-panel">
+            <div class="panel-header">
+              <span>LIVE SPATIAL DSL COMPILER</span>
+              <button class="compile-btn" id="btn-compile">Compile to Tissue ▸</button>
+            </div>
+            <textarea id="dsl-editor" spellcheck="false" rows="10"></textarea>
+            <div id="dsl-status" class="dsl-status">Ready · Ops: add, sub, mul, min, max, absdiff, avg, gt, eq, mod, clamp</div>
+          </div>
+        </div>
+
+        <!-- Tab 2: Machine-Checked Dafny Proofs -->
+        <div class="tab-content" id="tab-proofs">
+          <div class="panel">
+            <div class="panel-header">
+              <span>MACHINE-CHECKED THEOREMS</span>
+              <span class="panel-badge badge-green">75 verified · 0 errors</span>
+            </div>
+            <p class="proof-intro">
+              This browser executes the <strong>exact TypeScript kernel</strong> (<code>src/core/tissueKernel.ts</code>) verified via LemmaScript → Dafny 4.11 (strictly additions-only, zero <code>assume</code>, zero axioms).
+            </p>
+            <div class="theorem-list">
+              <div class="theorem-item" id="thm-ghost">
+                <div class="thm-head">
+                  <span class="thm-title">Theorem_GhostRootEradication</span>
+                  <span class="thm-state ok" id="thm-ghost-badge">SATISFIED</span>
+                </div>
+                <div class="thm-desc">
+                  From arbitrary memory corruption (including fake <code>dist=0</code> or negative distances), every Ghost Root's minimum distance strictly increases <code>+1/tick</code> and is 100% annihilated in <code>≤ H + 1</code> ticks.
+                </div>
+              </div>
+
+              <div class="theorem-item" id="thm-bisect">
+                <div class="thm-head">
+                  <span class="thm-title">Theorem_PlanarianBisection</span>
+                  <span class="thm-state ok" id="thm-bisect-badge">ACTIVE</span>
+                </div>
+                <div class="thm-desc">
+                  Severing the sheet into disjoint components <code>compA</code>, <code>compB</code> causes BOTH fragments to flush foreign roots independently and lock to distinct local Heads, Tails, and proportional <code>[0..1000]²</code> body plans.
+                </div>
+              </div>
+
+              <div class="theorem-item" id="thm-signal">
+                <div class="thm-head">
+                  <span class="thm-title">Theorem_SignalWaveSelfStabilization</span>
+                  <span class="thm-state ok" id="thm-signal-badge">CONVERGED</span>
+                </div>
+                <div class="thm-desc">
+                  For each DAG organ <code>k</code>, <code>SignalCleanBelow(targetVal, t)</code> advances <code>+1/tick</code>, flushing all corrupted signals and rerouting waves around surgical holes along shortest surviving paths.
+                </div>
+              </div>
+
+              <div class="theorem-item">
+                <div class="thm-head">
+                  <span class="thm-title">morphCoordDiff &amp; isValidDAG</span>
+                  <span class="thm-state ok">PROVEN</span>
+                </div>
+                <div class="thm-desc">
+                  Manhattan geodesic cancellation <code>(dA - dB + span)·500 / span</code> recovers exact undistorted <code>[0..1000]²</code> coordinates; topological acyclicity guarantees inductive soundness against <code>evalDAG</code>.
+                </div>
+              </div>
+
+              <div class="theorem-item">
+                <div class="thm-head">
+                  <span class="thm-title">Theorem_ByzantineQuorumMasking</span>
+                  <span class="thm-state ok">PROVEN</span>
+                </div>
+                <div class="thm-desc">
+                  <code>majority3</code>, <code>median3</code>, and <code>majority5</code> preserve the exact true signal under 1-of-3 and 2-of-5 unbounded Byzantine radiation faults with zero residual error.
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Tab 3: Local Cell Register Probe -->
+        <div class="tab-content" id="tab-cell">
+          <div class="panel">
+            <div class="panel-header">
+              <span>LOCAL CELL REGISTERS (ZERO GPS)</span>
+              <span class="panel-badge" id="probe-coord">Hover or click tissue</span>
+            </div>
+            <div id="cell-probe-body" class="cell-probe-body">
+              <div class="empty-probe">
+                Move your cursor over any cell on the tissue (or switch to <strong>◎ Probe</strong> and click a cell) to inspect its purely local state. Cells have no global coordinates—only immutable polarity potentials and 4-neighbor registers.
+              </div>
+            </div>
+          </div>
+        </div>
+      </aside>
+    </main>
+  </div>
+
+  <script type="module" src="/app.ts"></script>
+</body>
+</html>
