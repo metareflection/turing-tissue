@@ -4,7 +4,7 @@
 
 > **Verified Self-Healing Spatial Computing** — compile high-level dataflow programs into a 2D sheet of identical, coordinate-free cells communicating only via local gradients, backed by machine-checked Dafny self-stabilization proofs.
 
-Live Observatory: **[turing-tissue.metareflection.club](https://turing-tissue.metareflection.club)** · Implementation walkthrough: **[TUTORIAL.md](TUTORIAL.md)**
+Live Observatory: **[turing-tissue.metareflection.club](https://turing-tissue.metareflection.club)** · **[TUTORIAL.md](TUTORIAL.md)** · **[ARCHITECTURE.md](ARCHITECTURE.md)**
 
 *Dijkstra's Self-Stabilization (1974) × Alan Turing's Morphogenesis (1952) × Lewis Wolpert's French-Flag Model (1969) × Michael Levin's Planarian Regeneration.*
 
