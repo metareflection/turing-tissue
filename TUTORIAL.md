@@ -360,7 +360,7 @@ Start the server (`npm run dev`, open `http://127.0.0.1:4173`) and try these fou
 
 ## 10. Further Reading
 
-Turing-Tissue sits at the intersection of five research traditions. If you want to go deeper into the ideas behind each layer:
+Turing-Tissue sits at the intersection of six research traditions. If you want to go deeper into the ideas behind each layer:
 
 ### Self-Stabilization & Distributed Spanning Trees (Layer 1 & Layer 3)
 - **Edsger W. Dijkstra (1974)**, *"Self-stabilizing systems in spite of distributed control"*, *Communications of the ACM* 17(11), 643–644 — the 2-page paper that founded self-stabilization: recovering to legitimate states from *arbitrary* initial corruption without external reset.
@@ -380,7 +380,12 @@ Turing-Tissue sits at the intersection of five research traditions. If you want 
 ### Neural Cellular Automata (Learned vs. Formally Compiled Morphogenesis)
 - **Alexander Mordvintsev, Ettore Randazzo, Eyvind Niklasson, & Michael Levin (2020)**, *"Growing Neural Cellular Automata"*, *Distill* — trains differentiable cellular update rules via gradient descent to grow and regenerate target images; a fascinating counterpoint to Turing-Tissue, where regeneration is *compiled and machine-checked* rather than learned empirically.
 
-### Byzantine Fault Masking & Machine-Checked Verification (Layer 4 & Dafny Stack)
+### Byzantine Fault Masking & Reliable Cellular Computation (Layer 4)
+- **John von Neumann (1956)**, *"Probabilistic Logics and the Synthesis of Reliable Organisms from Unreliable Components"*, *Automata Studies* (Annals of Mathematics Studies 34) — the original mathematical blueprint for building reliable computation out of noisy local gates via majority multiplexing (`majority3` / `majority5`).
 - **Leslie Lamport, Robert Shostak, & Marshall Pease (1982)**, *"The Byzantine Generals Problem"*, *ACM TOPLAS* 4(3), 382–401 — the classic analysis of quorum thresholds for masking arbitrary adversarial corruption.
-- **K. Rustan M. Leino (2010 / 2023)**, *"Dafny: An Automatic Program Verifier for Functional Correctness"* (*LPAR-16*) and *Program Proofs* (MIT Press, 2023) — the verification engine and proof idioms behind `src/core/tissueKernel.dfy`.
-- **LemmaScript** (`midspiral/LemmaScript`) — the TypeScript verification toolchain compiling `//@` contracts in `src/core/tissueKernel.ts` to Dafny and Lean 4 with an additions-only proof discipline.
+
+### Machine-Checked Verification Layer (Dafny, Verified Protocols, & LemmaScript)
+- **K. Rustan M. Leino (2010 / 2023)**, *"Dafny: An Automatic Program Verifier for Functional Correctness"* (*LPAR-16*) and *Program Proofs* (MIT Press, 2023) — the SMT-backed verifier and inductive proof idioms behind `src/core/tissueKernel.dfy`.
+- **Chris Hawblitzel, Jon Howell, Manos Kapritsos, Jacob R. Lorch, Bryan Parno, Michael L. Roberts, Srinath Setty, & Brian Zill (2015)**, *"IronFleet: Proving Practical Distributed Systems Correct"*, *SOSP '15* — landmark Dafny verification of executable distributed protocols bridging state-machine refinement and liveness proofs.
+- **James R. Wilcox, Doug Woos, Pavel Panchekha, Zachary Tatlock, Xi Wang, Michael D. Ernst, & Thomas Anderson (2015)**, *"Verdi: A Framework for Implementing and Formally Verifying Distributed Systems"*, *PLDI '15* — verified protocol composition and fault-model lifting for executable distributed systems.
+- **LemmaScript** (`midspiral/LemmaScript`) — the TypeScript verification toolchain compiling `//@` contracts in `src/core/tissueKernel.ts` to Dafny and Lean 4 with an additions-only proof discipline so the exact verified code executes in the browser.
