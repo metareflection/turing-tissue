@@ -1,5 +1,7 @@
 # Turing-Tissue
 
+[![LemmaScript verified](https://github.com/metareflection/turing-tissue/actions/workflows/verify.yml/badge.svg?branch=main)](https://github.com/metareflection/turing-tissue/actions/workflows/verify.yml)
+
 > **Verified Self-Healing Spatial Computing** — compile high-level dataflow programs into a 2D sheet of identical, coordinate-free cells communicating only via local gradients, backed by machine-checked Dafny self-stabilization proofs.
 
 Live Observatory: **[turing-tissue.metareflection.club](https://turing-tissue.metareflection.club)** · Implementation walkthrough: **[TUTORIAL.md](TUTORIAL.md)**
