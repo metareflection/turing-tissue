@@ -52,7 +52,7 @@ npm run build
 npm test
 
 # 4. Re-verify the Dafny proofs & LemmaScript additions-only invariant
-dafny verify src/core/tissueKernel.dfy
+dafny verify --standard-libraries src/core/tissueKernel.dfy
 lsc gen-check src/core/tissueKernel.ts
 ```
 

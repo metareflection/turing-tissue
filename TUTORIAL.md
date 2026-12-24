@@ -288,7 +288,7 @@ Whenever you edit `src/core/tissueKernel.ts`, run:
 lsc regen --no-verify src/core/tissueKernel.ts
 
 # Machine-check all proofs in Dafny
-dafny verify src/core/tissueKernel.dfy
+dafny verify --standard-libraries src/core/tissueKernel.dfy
 
 # Verify strictly additions-only diff (no modified generated lines, no assume/axioms)
 lsc gen-check src/core/tissueKernel.ts
@@ -345,7 +345,7 @@ Start the server (`npm run dev`, open `http://127.0.0.1:4173`) and try these fou
 3. Regenerate and verify the Dafny proof:
    ```bash
    lsc regen --no-verify src/core/tissueKernel.ts
-   dafny verify src/core/tissueKernel.dfy
+   dafny verify --standard-libraries src/core/tissueKernel.dfy
    lsc gen-check src/core/tissueKernel.ts
    ```
 4. Reload the browser and immediately use your new opcode in the Live Spatial DSL Compiler!
