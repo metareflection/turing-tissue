@@ -284,14 +284,11 @@ A key bridge in `tissueKernel.dfy` is **`StepPoleGridMatchesRound` (`tissueKerne
 Whenever you edit `src/core/tissueKernel.ts`, run:
 
 ```bash
-# Regenerate .dfy.gen and 3-way merge into .dfy
-lsc regen --no-verify src/core/tissueKernel.ts
+# Regenerate .dfy.gen, 3-way merge into .dfy, check additions-only, and verify in Dafny
+lsc regen src/core/tissueKernel.ts
 
-# Machine-check all proofs in Dafny
-dafny verify --standard-libraries src/core/tissueKernel.dfy
-
-# Verify strictly additions-only diff (no modified generated lines, no assume/axioms)
-lsc gen-check src/core/tissueKernel.ts
+# Or re-verify without regenerating/merging (checks additions-only + runs Dafny)
+lsc check src/core/tissueKernel.ts
 ```
 
 ---
@@ -344,9 +341,7 @@ Start the server (`npm run dev`, open `http://127.0.0.1:4173`) and try these fou
 2. Add the opcode constant and parser entry to `OP`, `OP_NAMES`, and `PARSE_OP` in [`src/compiler/dsl.ts`](src/compiler/dsl.ts).
 3. Regenerate and verify the Dafny proof:
    ```bash
-   lsc regen --no-verify src/core/tissueKernel.ts
-   dafny verify --standard-libraries src/core/tissueKernel.dfy
-   lsc gen-check src/core/tissueKernel.ts
+   lsc regen src/core/tissueKernel.ts
    ```
 4. Reload the browser and immediately use your new opcode in the Live Spatial DSL Compiler!
 
