@@ -355,3 +355,32 @@ Start the server (`npm run dev`, open `http://127.0.0.1:4173`) and try these fou
 - **Hexagonal (6-Neighbor) Tissue:** Add `n4, n5` neighbor links to `stepPoleCell` and `stepSignalCell`—all four Lyapunov theorems carry over with two extra `absorb*Neighbor` folds, giving isotropic biological cell packing.
 - **Self-Stabilizing Stateful Automata (Cyclic Programs):** Layer a verified self-stabilizing **phase clock / synchronizer** (Awerbuch α-synchronizer anchored at the Head pole) so organs can execute *recurrent* state machines (like a self-healing Fibonacci stream or Conway-inside-Turing-Tissue!) while surviving bisection.
 - **Adversarial Contract Mutation Testing:** Mutate guards in `absorbPoleNeighbor` (e.g., drop `nbD < horizon` or `nbD >= 0`) and run `dafny verify` to watch Dafny pinpoint the exact Ghost-Root counterexample!
+
+---
+
+## 10. Further Reading
+
+Turing-Tissue sits at the intersection of five research traditions. If you want to go deeper into the ideas behind each layer:
+
+### Self-Stabilization & Distributed Spanning Trees (Layer 1 & Layer 3)
+- **Edsger W. Dijkstra (1974)**, *"Self-stabilizing systems in spite of distributed control"*, *Communications of the ACM* 17(11), 643–644 — the 2-page paper that founded self-stabilization: recovering to legitimate states from *arbitrary* initial corruption without external reset.
+- **Yehuda Afek, Shay Kutten, & Moti Yung (1990 / 1997)**, *"Memory-Efficient Self-Stabilizing Protocols for General Networks"* (*WDAG '90*) and *"The Local Detection Paradigm and Its Application to Self-Stabilization"* (*Theoretical Computer Science* 186) — foundational techniques for self-stabilizing leader election and spanning-tree construction without ghost-root deadlocks.
+- **Shlomi Dolev (2000)**, *Self-Stabilization*, MIT Press — the canonical textbook covering self-stabilizing BFS trees, bounded-horizon flushing, Lyapunov convergence variants, and fault containment.
+
+### Morphogenesis, Positional Information, & Planarian Regeneration (Layer 2)
+- **Alan M. Turing (1952)**, *"The Chemical Basis of Morphogenesis"*, *Philosophical Transactions of the Royal Society B* 237(641), 37–72 — how local diffusion and reaction break symmetry to create global biological pattern from uniform tissue.
+- **Lewis Wolpert (1969)**, *"Positional Information and the Spatial Pattern of Cellular Differentiation"*, *Journal of Theoretical Biology* 25(1), 1–47 — introduces the **French-Flag Model**, showing how cells read local morphogen gradients to differentiate into scale-invariant proportional organs.
+- **Michael Levin (2021)**, *"Bioelectric signaling: Reprogrammable circuits underlying embryogenesis, regeneration, and cancer"*, *Cell* 184(8), 1971–1989 — explores bioelectric polarity networks in planarians and how anatomical body plans compute, store, and regenerate target morphology after surgical bisection.
+
+### Amorphous, Spatial, & Aggregate Computing (Layers 1–3 as a Programming Paradigm)
+- **Harold Abelson, Don Allen, Daniel Coore, Chris Hanson, George Homsy, Thomas F. Knight Jr., Radhika Nagpal, Erik Rauch, Gerald Jay Sussman, & Ron Weiss (2000)**, *"Amorphous Computing"*, *Communications of the ACM* 43(5), 74–82 — the classic MIT manifesto on compiling global computations onto irregular, coordinate-free sheets of unreliable local agents using gradients.
+- **Radhika Nagpal (2002)**, *"Programmable Self-Assembly Using Biologically-Inspired Multiagent Control"*, *AAMAS '02* — compiles high-level geometric specifications (Origami Shape Language) into local morphogen-gradient cellular programs.
+- **Mirko Viroli, Jacob Beal, Ferruccio Damiani, Giorgio Audrito, Roberto Casadei, & Danilo Pianini (2019)**, *"From Distributed Coordination to Field Calculus and Aggregate Computing"*, *Journal of Logical and Algebraic Methods in Programming* 109 — formalizes self-stabilizing spatial combinators (`G` gradient, `C` collect, `T` time) that compose into provably self-stabilizing distributed systems.
+
+### Neural Cellular Automata (Learned vs. Formally Compiled Morphogenesis)
+- **Alexander Mordvintsev, Ettore Randazzo, Eyvind Niklasson, & Michael Levin (2020)**, *"Growing Neural Cellular Automata"*, *Distill* — trains differentiable cellular update rules via gradient descent to grow and regenerate target images; a fascinating counterpoint to Turing-Tissue, where regeneration is *compiled and machine-checked* rather than learned empirically.
+
+### Byzantine Fault Masking & Machine-Checked Verification (Layer 4 & Dafny Stack)
+- **Leslie Lamport, Robert Shostak, & Marshall Pease (1982)**, *"The Byzantine Generals Problem"*, *ACM TOPLAS* 4(3), 382–401 — the classic analysis of quorum thresholds for masking arbitrary adversarial corruption.
+- **K. Rustan M. Leino (2010 / 2023)**, *"Dafny: An Automatic Program Verifier for Functional Correctness"* (*LPAR-16*) and *Program Proofs* (MIT Press, 2023) — the verification engine and proof idioms behind `src/core/tissueKernel.dfy`.
+- **LemmaScript** (`midspiral/LemmaScript`) — the TypeScript verification toolchain compiling `//@` contracts in `src/core/tissueKernel.ts` to Dafny and Lean 4 with an additions-only proof discipline.
