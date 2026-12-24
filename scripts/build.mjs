@@ -72,11 +72,15 @@ const htmlStatic = htmlRaw
   .replace('src="/app.ts"', 'src="./app.js"');
 fs.writeFileSync(path.join(DIST, 'index.html'), htmlStatic, 'utf8');
 
-// 4. Add .nojekyll for GitHub Pages compatibility
+// 4. Add .nojekyll and CNAME for GitHub Pages custom domain
 fs.writeFileSync(path.join(DIST, '.nojekyll'), '', 'utf8');
+const cnamePath = path.join(ROOT, 'web', 'CNAME');
+if (fs.existsSync(cnamePath)) {
+  fs.copyFileSync(cnamePath, path.join(DIST, 'CNAME'));
+}
 
 console.log(`Built static site in ${DIST}:`);
-for (const f of ['index.html', 'style.css', ...TS_MODULES.map((m) => m.out)]) {
+for (const f of ['index.html', 'style.css', 'CNAME', ...TS_MODULES.map((m) => m.out)]) {
   const bytes = fs.statSync(path.join(DIST, f)).size;
   console.log(`  - ${f} (${(bytes / 1024).toFixed(1)} KB)`);
 }
