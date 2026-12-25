@@ -3,23 +3,19 @@
 // ═══════════════════════════════════════════════════════════════════════════
 // Turing-Tissue — Formally Verified Self-Healing Spatial Computing Kernel
 //
-// Every local cellular transition executed in the live browser tissue is
-// defined in this file and machine-checked via LemmaScript → Dafny.
+// Every local cellular transition AND every self-stabilization theorem
+// statement lives in this TypeScript file and is machine-checked via
+// LemmaScript → Dafny (`lsc check src/core/tissueKernel.ts`).
 //
-// Four formal layers:
-//   1. Self-Stabilizing Morphogenetic Pole Election (Ghost-Root Eradication
-//      & Geodesic Spanning-Tree Convergence across arbitrary wounds/cuts)
-//   2. Scale-Invariant French-Flag Morphogenesis (Head/Tail/Dorsal axes)
-//   3. Compiled Spatial DAG Execution & Self-Stabilizing Signal Waves
-//      (Hop-Count Ghost Flushing + Inductive DAG Soundness)
-//   4. Local Byzantine Noise Masking (Exact 3-of-3 / 3-of-5 Majority & Median)
+// Five sections:
+//   1. Layer 1 — Self-Stabilizing Morphogenetic Pole Election (`stepPoleGrid`)
+//   2. Layer 2 — Scale-Invariant French-Flag Morphogenesis (`morphCoordDiff`)
+//   3. Layer 3 — Compiled Spatial DAG Semantics & Signal Waves (`stepSignalGrid`)
+//   4. Layer 4 — Local Byzantine Quorum Masking (`majority3`/`median3`/`majority5`)
+//   5. Self-Stabilization Predicates, Multi-Step Iterators, & Theorem Lemmas
+//      (TypeScript lemma functions returning `true` with all specs in
+//      `//@ requires` / `//@ ensures`, discharged in `tissueKernel.dfy`).
 // ═══════════════════════════════════════════════════════════════════════════
-
-// ── Opcode Constants ────────────────────────────────────────────────────────
-// 0 = INPUT, 1 = CONST, 2 = ADD, 3 = SUB, 4 = MUL, 5 = MIN, 6 = MAX,
-// 7 = ABS_DIFF, 8 = AVG, 9 = CMP_GT (1 or 0), 10 = EQ (1 or 0),
-// 11 = MOD (safe), 12 = MAJ3_SELF (wait: binary ops keep clean 2-input DAG),
-// 12 = CLAMP_POS (max(x - y, 0))
 
 export interface PoleCellOut {
   root: number;
@@ -29,6 +25,16 @@ export interface PoleCellOut {
 export interface SignalCellOut {
   val: number;
   hop: number;
+}
+
+export interface PoleGridOut {
+  roots: number[];
+  dists: number[];
+}
+
+export interface SignalGridOut {
+  vals: number[];
+  hops: number[];
 }
 
 // ═══════════════════════════════════════════════════════════════════════════
@@ -70,14 +76,14 @@ export function absorbPoleNeighbor(
 }
 
 /**
- * Local cellular transition for ONE organizing pole (Head = +bioId,
- * Tail = -bioId, Dorsal = +dorId) at a single cell with 4 neighbors.
+ * Local cellular transition for ONE organizing pole (Head, Tail, Dorsal, or
+ * Ventral) at a single cell with 4 von Neumann neighbors.
  *
  * Key verified properties:
- *   - Bounds:          0 <= dist <= horizon and root >= myBioId (for live cells)
+ *   - Bounds:            0 <= dist <= horizon and root >= myBioId (live cells)
  *   - Zero Authenticity: live cell outputs dist === 0 <==> root === myBioId
- *   - Ghost Progress:  if root !== myBioId, cell strictly inherited (root, nbD+1)
- *                      from an eligible live neighbor with nbD >= 0 && nbD < horizon.
+ *   - Ghost Progress:    if root !== myBioId, cell strictly inherited (root, nbD+1)
+ *                        from an eligible live neighbor with 0 <= nbD < horizon.
  */
 //@ pure
 export function stepPoleCell(
@@ -105,15 +111,14 @@ export function stepPoleCell(
   return s3;
 }
 
-/**
- * Helper reading neighbor alive/root/dist safely when index may be -1 (border).
- */
+/** Safely reads neighbor liveness when neighbor index may be -1 (border). */
 //@ pure
 export function nbAliveAt(alive: boolean[], idx: number): boolean {
   //@ requires -1 <= idx && idx < alive.length
   return idx >= 0 && alive[idx];
 }
 
+/** Safely reads neighbor integer register when neighbor index may be -1 (border). */
 //@ pure
 export function nbIntAt(arr: number[], idx: number): number {
   //@ requires -1 <= idx && idx < arr.length
@@ -124,15 +129,11 @@ export function nbIntAt(arr: number[], idx: number): number {
  * One synchronous cellular round of Pole Election over an arbitrary 4-neighbor
  * tissue graph (arbitrary holes, cuts, disconnected fragments).
  *
- * Returns interleaved `[nextRoot_0, nextDist_0, ...]`? No — cleaner: separate
- * verified functions `stepPoleRoots` & `stepPoleDists` or direct single-pass
- * `stepPoleGrid` writing into fresh arrays via a record!
+ * Marked `//@ pure` + `//@ inline-ensures` so it compiles as a Dafny
+ * `function by method` — the exact executable loop is verified directly against
+ * its cellwise functional semantics and can be iterated inside TS theorem specs.
  */
-export interface PoleGridOut {
-  roots: number[];
-  dists: number[];
-}
-
+//@ pure
 export function stepPoleGrid(
   alive: boolean[],
   bioIds: number[],
@@ -202,16 +203,7 @@ export function stepPoleGrid(
 // LAYER 2: Scale-Invariant French-Flag Morphogenesis
 // ═══════════════════════════════════════════════════════════════════════════
 
-/**
- * Computes the normalized morphogenetic axis coordinate u in [0..1000]
- * from geodesic distances to two opposing poles (e.g., Head dA and Tail dB).
- *
- * Scale-invariant regeneration guarantee:
- *   - 0 <= u <= 1000 always
- *   - At Head (dA === 0, dB > 0): u === 0
- *   - At Tail (dB === 0, dA > 0): u === 1000
- *   - Monotone in dA when dA + dB is fixed.
- */
+/** Normalized ratio morphogen coordinate in [0..1000] from pole distances (dA, dB). */
 //@ pure
 export function morphCoord(dA: number, dB: number): number {
   //@ requires dA >= 0 && dB >= 0
@@ -226,11 +218,10 @@ export function morphCoord(dA: number, dB: number): number {
 /**
  * Exact geodesic-difference morphogen coordinate in [0..1000].
  *
- * Uses the Manhattan triangle-inequality cancellation:
- *   dA - dB eliminates orthogonal distance bias, recovering full undistorted
- *   [0..1000] x [0..1000] body plans across rectangles, ovals, and bisected
- *   fragments using only local distances (dA, dB) and self-stabilized pole
- *   span `span = dA(PoleB)`.
+ * Uses Manhattan triangle-inequality cancellation (`dA - dB` eliminates
+ * orthogonal distance bias), recovering undistorted [0..1000]^2 body plans
+ * across rectangles, ovals, and bisected fragments using only local distances
+ * `(dA, dB)` and the self-stabilized pole-to-pole span `span = dA(PoleB)`.
  */
 //@ pure
 export function morphCoordDiff(dA: number, dB: number, span: number): number {
@@ -248,13 +239,7 @@ export function morphCoordDiff(dA: number, dB: number, span: number): number {
   return Math.floor((num * 500) / span);
 }
 
-/**
- * Maps a normalized coordinate `coord` in [0..1000] into `numBins >= 1`
- * equal French-Flag zones `0 .. numBins-1`.
- *
- * Guarantees completeness (every coordinate lands in a valid bin) and
- * boundary anchoring (coord === 0 ==> bin 0; coord === 1000 ==> bin numBins - 1).
- */
+/** Maps a normalized coordinate in [0..1000] into `numBins >= 1` French-Flag bins. */
 //@ pure
 export function frenchFlagBin(coord: number, numBins: number): number {
   //@ requires 0 <= coord && coord <= 1000
@@ -268,8 +253,7 @@ export function frenchFlagBin(coord: number, numBins: number): number {
 
 /**
  * Classifies a cell at morphogenetic coordinates (u, v) in [0..1000]^2 into
- * its compiled organ ID from the program's 2D fate map (uMin..uMax, vMin..vMax),
- * returning -1 if the cell is conductive connective cytoplasm.
+ * its compiled organ ID from the program's 2D fate map, or -1 for cytoplasm.
  */
 export function classifyOrganCell(
   u: number,
@@ -303,34 +287,28 @@ export function classifyOrganCell(
 // LAYER 3: Compiled Spatial DAG Semantics & Self-Stabilizing Signal Waves
 // ═══════════════════════════════════════════════════════════════════════════
 
-/**
- * Total, deterministic ALU evaluation for a compiled organ opcode.
- * Values are bounded integers; division/mod by zero is guarded total.
- */
+/** Total, deterministic ALU evaluation for a compiled organ opcode. */
 //@ pure
 export function evalOp(op: number, x: number, y: number, constVal: number, inputVal: number): number {
-  if (op === 0) return inputVal;            // INPUT
-  if (op === 1) return constVal;            // CONST
-  if (op === 2) return x + y;               // ADD
-  if (op === 3) return x - y;               // SUB
-  if (op === 4) return x * y;               // MUL
-  if (op === 5) return x <= y ? x : y;      // MIN
-  if (op === 6) return x >= y ? x : y;      // MAX
+  if (op === 0) return inputVal;               // INPUT
+  if (op === 1) return constVal;               // CONST
+  if (op === 2) return x + y;                  // ADD
+  if (op === 3) return x - y;                  // SUB
+  if (op === 4) return x * y;                  // MUL
+  if (op === 5) return x <= y ? x : y;         // MIN
+  if (op === 6) return x >= y ? x : y;         // MAX
   if (op === 7) return x >= y ? x - y : y - x; // ABS_DIFF
   if (op === 8) return Math.floor((x + y) / 2); // AVG
-  if (op === 9) return x > y ? 1 : 0;       // CMP_GT
-  if (op === 10) return x === y ? 1 : 0;    // EQ
-  if (op === 11) {                          // SAFE_MOD
+  if (op === 9) return x > y ? 1 : 0;          // CMP_GT
+  if (op === 10) return x === y ? 1 : 0;       // EQ
+  if (op === 11) {                             // SAFE_MOD
     const m = y > 0 ? y : 1;
     return x - Math.floor(x / m) * m;
   }
-  return x >= y ? x - y : 0;                // CLAMP_SUB (default op 12)
+  return x >= y ? x - y : 0;                   // CLAMP_SUB (default op 12)
 }
 
-/**
- * Checks that a compiled Tissue Program is a well-formed topological DAG:
- * every non-INPUT/non-CONST node strictly depends only on earlier nodes (< k).
- */
+/** Checks that a compiled Tissue Program is a topologically ordered DAG. */
 export function isValidDAG(ops: number[], in1: number[], in2: number[]): boolean {
   //@ requires ops.length === in1.length && ops.length === in2.length
   //@ ensures \result <==> forall(k, 0 <= k && k < ops.length ==> (ops[k] <= 1 || (0 <= in1[k] && in1[k] < k && 0 <= in2[k] && in2[k] < k)))
@@ -350,10 +328,7 @@ export function isValidDAG(ops: number[], in1: number[], in2: number[]): boolean
   return true;
 }
 
-/**
- * Reference high-level semantics of a compiled Tissue Program.
- * Computes the exact mathematical value for every organ 0 .. N-1.
- */
+/** Reference high-level functional interpreter for a compiled Tissue Program. */
 export function evalDAG(
   ops: number[],
   in1: number[],
@@ -390,10 +365,7 @@ export function evalDAG(
   return vals;
 }
 
-/**
- * Pure helper absorbing one neighbor's signal (nbVal, nbHop) into current
- * best minimum-hop signal wave.
- */
+/** Pure helper absorbing one neighbor's signal (nbVal, nbHop) into minimum-hop wave. */
 //@ pure
 export function absorbSignalNeighbor(
   bestVal: number,
@@ -420,16 +392,8 @@ export function absorbSignalNeighbor(
 /**
  * Local cellular transition for ONE signal channel k at a single cell.
  *
- * - If cell is alive and IS differentiated as organ k (`isSource`), it
- *   directly evaluates its compiled gate and emits `(sourceVal, hop = 0)`.
- * - Otherwise, it relays the strictly shortest live neighbor wave `(nbVal, nbHop + 1)`.
- *
- * Key verified properties:
- *   - Bounds:             0 <= hop <= horizon
- *   - Source Authenticity: live cell outputs hop === 0 <==> isSource
- *   - Wave Soundness:     any live non-source cell with hop < horizon inherited
- *                         (val, nbHop + 1) from an eligible live neighbor with
- *                         nbHop >= 0 && nbHop < horizon!
+ * - Differentiated organ-k cells emit `(sourceVal, hop = 0)`.
+ * - Other live cells relay the strictly shortest live neighbor wave `(nbVal, nbHop + 1)`.
  */
 //@ pure
 export function stepSignalCell(
@@ -460,17 +424,12 @@ export function stepSignalCell(
   return s3;
 }
 
-export interface SignalGridOut {
-  vals: number[];
-  hops: number[];
-}
-
 /**
  * One synchronous cellular round for signal channel `chanId` over the tissue.
- * Every cell differentiated as `organ[i] === chanId` evaluates `evalOp` on its
- * local upstream signal channels `in1Vals[i], in2Vals[i]` and broadcasts at hop 0;
- * all other live cells route the wave around holes & wounds along shortest paths.
+ * Compiled as a Dafny `function by method` so `signalSteps` and TS theorems
+ * reason directly over the exact executable loop.
  */
+//@ pure
 export function stepSignalGrid(
   alive: boolean[],
   organs: number[],
@@ -551,10 +510,7 @@ export function stepSignalGrid(
 // LAYER 4: Local Byzantine Noise Masking (Exact Majority / Median)
 // ═══════════════════════════════════════════════════════════════════════════
 
-/**
- * Exact 3-input majority filter (masks any 1 Byzantine/radiation corruption
- * among 3 redundant readings in 0 extra ticks).
- */
+/** Exact 3-input majority filter (masks any 1 Byzantine corruption). */
 //@ pure
 export function majority3(a: number, b: number, c: number): number {
   //@ ensures (a === b || a === c) ==> \result === a
@@ -563,10 +519,7 @@ export function majority3(a: number, b: number, c: number): number {
   return b;
 }
 
-/**
- * Exact 3-input median (masks any 1 unbounded Byzantine outlier in analog/integer
- * sensor readings — output always lies within [min, max] of the 2 healthy cells).
- */
+/** Exact 3-input median (masks any 1 unbounded outlier). */
 //@ pure
 export function median3(a: number, b: number, c: number): number {
   //@ ensures (a === b || a === c) ==> \result === a
@@ -585,10 +538,7 @@ export function median3(a: number, b: number, c: number): number {
   }
 }
 
-/**
- * Exact 5-input majority quorum (masks up to 2 simultaneous Byzantine faults
- * across a 5-cell von Neumann neighborhood: self + N, S, E, W).
- */
+/** Exact 5-input majority quorum (masks up to 2 simultaneous Byzantine faults). */
 //@ pure
 export function majority5(a: number, b: number, c: number, d: number, e: number): number {
   //@ ensures ((a === b ? 1 : 0) + (a === c ? 1 : 0) + (a === d ? 1 : 0) + (a === e ? 1 : 0) >= 2) ==> \result === a
@@ -601,4 +551,474 @@ export function majority5(a: number, b: number, c: number, d: number, e: number)
   const cc = 1 + (c === d ? 1 : 0) + (c === e ? 1 : 0);
   if (cc >= 3) return c;
   return a;
+}
+
+// ═══════════════════════════════════════════════════════════════════════════
+// SECTION 5: Self-Stabilization Predicates, Iterators, & Theorem Lemmas
+//
+// All predicates are executable pure TS functions with checked inline `forall`
+// equivalences (`//@ inline-ensures`), and every master theorem is declared
+// here as a lemma function returning `true` with all hypotheses in
+// `//@ requires` and conclusions in `//@ ensures`.
+// ═══════════════════════════════════════════════════════════════════════════
+
+// ── Topology, Component Closure, & Live Geodesic Paths ──────────────────────
+
+//@ pure
+//@ inline-ensures
+export function validTopologyFrom(
+  alive: boolean[], n0: number[], n1: number[], n2: number[], n3: number[], i: number,
+): boolean {
+  //@ type i nat
+  //@ requires alive.length === n0.length && alive.length === n1.length && alive.length === n2.length && alive.length === n3.length
+  //@ requires i <= alive.length
+  //@ decreases alive.length - i
+  //@ ensures \result === forall(k, i <= k && k < alive.length ==> (-1 <= n0[k] && n0[k] < alive.length && -1 <= n1[k] && n1[k] < alive.length && -1 <= n2[k] && n2[k] < alive.length && -1 <= n3[k] && n3[k] < alive.length))
+  if (i >= alive.length) return true;
+  const ok =
+    -1 <= n0[i] && n0[i] < alive.length &&
+    -1 <= n1[i] && n1[i] < alive.length &&
+    -1 <= n2[i] && n2[i] < alive.length &&
+    -1 <= n3[i] && n3[i] < alive.length;
+  return ok && validTopologyFrom(alive, n0, n1, n2, n3, i + 1);
+}
+
+//@ pure
+//@ inline-ensures
+export function validTopology(
+  alive: boolean[], n0: number[], n1: number[], n2: number[], n3: number[],
+): boolean {
+  //@ ensures \result === (alive.length === n0.length && alive.length === n1.length && alive.length === n2.length && alive.length === n3.length && forall(k, 0 <= k && k < alive.length ==> (-1 <= n0[k] && n0[k] < alive.length && -1 <= n1[k] && n1[k] < alive.length && -1 <= n2[k] && n2[k] < alive.length && -1 <= n3[k] && n3[k] < alive.length)))
+  if (alive.length !== n0.length || alive.length !== n1.length || alive.length !== n2.length || alive.length !== n3.length) {
+    return false;
+  }
+  return validTopologyFrom(alive, n0, n1, n2, n3, 0);
+}
+
+//@ pure
+export function isNeighbor(
+  k: number, nb: number, n0: number[], n1: number[], n2: number[], n3: number[],
+): boolean {
+  //@ requires n0.length === n1.length && n0.length === n2.length && n0.length === n3.length
+  //@ requires 0 <= k && k < n0.length
+  return nb >= 0 && (nb === n0[k] || nb === n1[k] || nb === n2[k] || nb === n3[k]);
+}
+
+//@ pure
+export function componentClosedFrom(
+  alive: boolean[], comp: boolean[], n0: number[], n1: number[], n2: number[], n3: number[], i: number,
+): boolean {
+  //@ type i nat
+  //@ requires validTopology(alive, n0, n1, n2, n3)
+  //@ requires comp.length === alive.length && i <= alive.length
+  //@ decreases alive.length - i
+  //@ ensures \result === forall(k, i <= k && k < alive.length && alive[k] && comp[k] ==> ((!nbAliveAt(alive, n0[k]) || comp[n0[k]]) && (!nbAliveAt(alive, n1[k]) || comp[n1[k]]) && (!nbAliveAt(alive, n2[k]) || comp[n2[k]]) && (!nbAliveAt(alive, n3[k]) || comp[n3[k]])))
+  if (i >= alive.length) return true;
+  const ok =
+    !alive[i] || !comp[i] ||
+    ((!nbAliveAt(alive, n0[i]) || comp[n0[i]]) &&
+     (!nbAliveAt(alive, n1[i]) || comp[n1[i]]) &&
+     (!nbAliveAt(alive, n2[i]) || comp[n2[i]]) &&
+     (!nbAliveAt(alive, n3[i]) || comp[n3[i]]));
+  return ok && componentClosedFrom(alive, comp, n0, n1, n2, n3, i + 1);
+}
+
+/** A tissue fragment `comp` is closed under live adjacency (e.g., a severed Planarian twin). */
+//@ pure
+export function componentClosed(
+  alive: boolean[], comp: boolean[], n0: number[], n1: number[], n2: number[], n3: number[],
+): boolean {
+  //@ requires validTopology(alive, n0, n1, n2, n3)
+  //@ ensures \result === (comp.length === alive.length && forall(k, 0 <= k && k < alive.length && alive[k] && comp[k] ==> ((!nbAliveAt(alive, n0[k]) || comp[n0[k]]) && (!nbAliveAt(alive, n1[k]) || comp[n1[k]]) && (!nbAliveAt(alive, n2[k]) || comp[n2[k]]) && (!nbAliveAt(alive, n3[k]) || comp[n3[k]]))))
+  if (comp.length !== alive.length) return false;
+  return componentClosedFrom(alive, comp, n0, n1, n2, n3, 0);
+}
+
+/** True iff `path[0 .. len-1]` is a live directed walk inside `comp` (`path[j-1]` is a neighbor of `path[j]`). */
+//@ pure
+//@ inline-ensures
+export function isLivePathPrefix(
+  path: number[], len: number, alive: boolean[], comp: boolean[],
+  n0: number[], n1: number[], n2: number[], n3: number[],
+): boolean {
+  //@ type len nat
+  //@ requires validTopology(alive, n0, n1, n2, n3) && comp.length === alive.length
+  //@ requires len <= path.length
+  //@ decreases len
+  //@ ensures \result === (len >= 1 && forall(j, 0 <= j && j < len ==> (0 <= path[j] && path[j] < alive.length && alive[path[j]] && comp[path[j]])) && forall(j, 1 <= j && j < len ==> isNeighbor(path[j], path[j - 1], n0, n1, n2, n3)))
+  if (len === 0) return false;
+  const last = path[len - 1];
+  const nodeOk = 0 <= last && last < alive.length && alive[last] && comp[last];
+  if (len === 1) return nodeOk;
+  const edgeOk = nodeOk && isNeighbor(last, path[len - 2], n0, n1, n2, n3);
+  return edgeOk && isLivePathPrefix(path, len - 1, alive, comp, n0, n1, n2, n3);
+}
+
+// ── Pole Self-Stabilization Predicates & Multi-Step Iterator ────────────────
+
+//@ pure
+//@ inline-ensures
+export function isGhostRootFrom(R: number, alive: boolean[], bioIds: number[], comp: boolean[], i: number): boolean {
+  //@ type i nat
+  //@ requires alive.length === bioIds.length && alive.length === comp.length && i <= alive.length
+  //@ decreases alive.length - i
+  //@ ensures \result === forall(k, i <= k && k < alive.length && alive[k] && comp[k] ==> bioIds[k] !== R)
+  if (i >= alive.length) return true;
+  return (!alive[i] || !comp[i] || bioIds[i] !== R) && isGhostRootFrom(R, alive, bioIds, comp, i + 1);
+}
+
+/** R is a Ghost Root in `comp` iff no live cell in `comp` owns `bioId === R`. */
+//@ pure
+//@ inline-ensures
+export function isGhostRoot(R: number, alive: boolean[], bioIds: number[], comp: boolean[]): boolean {
+  //@ requires alive.length === bioIds.length && alive.length === comp.length
+  //@ ensures \result === forall(k, 0 <= k && k < alive.length && alive[k] && comp[k] ==> bioIds[k] !== R)
+  return isGhostRootFrom(R, alive, bioIds, comp, 0);
+}
+
+//@ pure
+//@ inline-ensures
+export function ghostAtLeastFrom(R: number, minD: number, alive: boolean[], comp: boolean[], st: PoleGridOut, i: number): boolean {
+  //@ type i nat
+  //@ requires alive.length === comp.length && alive.length === st.roots.length && alive.length === st.dists.length && i <= alive.length
+  //@ decreases alive.length - i
+  //@ ensures \result === forall(k, i <= k && k < alive.length && alive[k] && comp[k] && st.roots[k] === R ==> st.dists[k] >= minD)
+  if (i >= alive.length) return true;
+  return (!alive[i] || !comp[i] || st.roots[i] !== R || st.dists[i] >= minD) && ghostAtLeastFrom(R, minD, alive, comp, st, i + 1);
+}
+
+/** Lyapunov invariant: every live cell in `comp` claiming ghost root R has `dist >= minD`. */
+//@ pure
+//@ inline-ensures
+export function ghostAtLeast(R: number, minD: number, alive: boolean[], comp: boolean[], st: PoleGridOut): boolean {
+  //@ requires alive.length === comp.length && alive.length === st.roots.length && alive.length === st.dists.length
+  //@ ensures \result === forall(k, 0 <= k && k < alive.length && alive[k] && comp[k] && st.roots[k] === R ==> st.dists[k] >= minD)
+  return ghostAtLeastFrom(R, minD, alive, comp, st, 0);
+}
+
+//@ pure
+//@ inline-ensures
+export function ghostEradicatedFrom(R: number, alive: boolean[], comp: boolean[], st: PoleGridOut, i: number): boolean {
+  //@ type i nat
+  //@ requires alive.length === comp.length && alive.length === st.roots.length && alive.length === st.dists.length && i <= alive.length
+  //@ decreases alive.length - i
+  //@ ensures \result === forall(k, i <= k && k < alive.length && alive[k] && comp[k] ==> st.roots[k] !== R)
+  if (i >= alive.length) return true;
+  return (!alive[i] || !comp[i] || st.roots[i] !== R) && ghostEradicatedFrom(R, alive, comp, st, i + 1);
+}
+
+/** Zero live cells in `comp` carry ghost root R. */
+//@ pure
+//@ inline-ensures
+export function ghostEradicated(R: number, alive: boolean[], comp: boolean[], st: PoleGridOut): boolean {
+  //@ requires alive.length === comp.length && alive.length === st.roots.length && alive.length === st.dists.length
+  //@ ensures \result === forall(k, 0 <= k && k < alive.length && alive[k] && comp[k] ==> st.roots[k] !== R)
+  return ghostEradicatedFrom(R, alive, comp, st, 0);
+}
+
+//@ pure
+//@ inline-ensures
+export function isMaxHeadFrom(head: number, alive: boolean[], bioIds: number[], comp: boolean[], i: number): boolean {
+  //@ type i nat
+  //@ requires alive.length === bioIds.length && alive.length === comp.length && 0 <= head && head < alive.length && i <= alive.length
+  //@ decreases alive.length - i
+  //@ ensures \result === forall(k, i <= k && k < alive.length && alive[k] && comp[k] && k !== head ==> bioIds[k] < bioIds[head])
+  if (i >= alive.length) return true;
+  return (!alive[i] || !comp[i] || i === head || bioIds[i] < bioIds[head]) && isMaxHeadFrom(head, alive, bioIds, comp, i + 1);
+}
+
+/** `head` is the unique live cell with strictly maximum `bioId` in `comp`. */
+//@ pure
+//@ inline-ensures
+export function isMaxHead(head: number, alive: boolean[], bioIds: number[], comp: boolean[]): boolean {
+  //@ requires alive.length === bioIds.length && alive.length === comp.length
+  //@ ensures \result === (0 <= head && head < alive.length && alive[head] && comp[head] && forall(k, 0 <= k && k < alive.length && alive[k] && comp[k] && k !== head ==> bioIds[k] < bioIds[head]))
+  if (head < 0 || head >= alive.length || !alive[head] || !comp[head]) return false;
+  return isMaxHeadFrom(head, alive, bioIds, comp, 0);
+}
+
+//@ pure
+//@ inline-ensures
+export function noRootExceedsFrom(maxId: number, alive: boolean[], comp: boolean[], st: PoleGridOut, i: number): boolean {
+  //@ type i nat
+  //@ requires alive.length === comp.length && alive.length === st.roots.length && alive.length === st.dists.length && i <= alive.length
+  //@ decreases alive.length - i
+  //@ ensures \result === forall(k, i <= k && k < alive.length && alive[k] && comp[k] ==> st.roots[k] <= maxId)
+  if (i >= alive.length) return true;
+  return (!alive[i] || !comp[i] || st.roots[i] <= maxId) && noRootExceedsFrom(maxId, alive, comp, st, i + 1);
+}
+
+/** No live cell in `comp` claims any root strictly above `maxId`. */
+//@ pure
+//@ inline-ensures
+export function noRootExceeds(maxId: number, alive: boolean[], comp: boolean[], st: PoleGridOut): boolean {
+  //@ requires alive.length === comp.length && alive.length === st.roots.length && alive.length === st.dists.length
+  //@ ensures \result === forall(k, 0 <= k && k < alive.length && alive[k] && comp[k] ==> st.roots[k] <= maxId)
+  return noRootExceedsFrom(maxId, alive, comp, st, 0);
+}
+
+/** Iterates the exact verified `stepPoleGrid` for `t` synchronous rounds from `st0`. */
+//@ pure
+//@ inline-ensures
+export function poleSteps(
+  t: number,
+  alive: boolean[], bioIds: number[], st0: PoleGridOut,
+  n0: number[], n1: number[], n2: number[], n3: number[],
+  horizon: number,
+): PoleGridOut {
+  //@ type t nat
+  //@ requires validTopology(alive, n0, n1, n2, n3)
+  //@ requires bioIds.length === alive.length && st0.roots.length === alive.length && st0.dists.length === alive.length
+  //@ requires horizon >= 1
+  //@ decreases t
+  //@ ensures \result.roots.length === alive.length && \result.dists.length === alive.length
+  if (t === 0) return st0;
+  const prev = poleSteps(t - 1, alive, bioIds, st0, n0, n1, n2, n3, horizon);
+  return stepPoleGrid(alive, bioIds, prev.roots, prev.dists, n0, n1, n2, n3, horizon);
+}
+
+// ── Signal Self-Stabilization Predicates & Multi-Step Iterator ──────────────
+
+//@ pure
+//@ inline-ensures
+export function signalCleanBelowFrom(
+  targetVal: number, cleanRadius: number, alive: boolean[], comp: boolean[], st: SignalGridOut, i: number,
+): boolean {
+  //@ type i nat
+  //@ requires alive.length === comp.length && alive.length === st.vals.length && alive.length === st.hops.length && i <= alive.length
+  //@ decreases alive.length - i
+  //@ ensures \result === forall(k, i <= k && k < alive.length && alive[k] && comp[k] && st.hops[k] < cleanRadius ==> st.vals[k] === targetVal)
+  if (i >= alive.length) return true;
+  return (!alive[i] || !comp[i] || st.hops[i] >= cleanRadius || st.vals[i] === targetVal) &&
+    signalCleanBelowFrom(targetVal, cleanRadius, alive, comp, st, i + 1);
+}
+
+/** Signal Lyapunov invariant: every live cell in `comp` with `hop < cleanRadius` holds `targetVal`. */
+//@ pure
+//@ inline-ensures
+export function signalCleanBelow(
+  targetVal: number, cleanRadius: number, alive: boolean[], comp: boolean[], st: SignalGridOut,
+): boolean {
+  //@ requires alive.length === comp.length && alive.length === st.vals.length && alive.length === st.hops.length
+  //@ ensures \result === forall(k, 0 <= k && k < alive.length && alive[k] && comp[k] && st.hops[k] < cleanRadius ==> st.vals[k] === targetVal)
+  return signalCleanBelowFrom(targetVal, cleanRadius, alive, comp, st, 0);
+}
+
+//@ pure
+//@ inline-ensures
+export function sourcesComputeTargetFrom(
+  targetVal: number, alive: boolean[], comp: boolean[], organs: number[], chanId: number,
+  op: number, constVal: number, inputVal: number, in1Vals: number[], in2Vals: number[], i: number,
+): boolean {
+  //@ type i nat
+  //@ requires alive.length === comp.length && alive.length === organs.length && alive.length === in1Vals.length && alive.length === in2Vals.length && i <= alive.length
+  //@ decreases alive.length - i
+  //@ ensures \result === forall(k, i <= k && k < alive.length && alive[k] && comp[k] && organs[k] === chanId ==> evalOp(op, in1Vals[k], in2Vals[k], constVal, inputVal) === targetVal)
+  if (i >= alive.length) return true;
+  return (!alive[i] || !comp[i] || organs[i] !== chanId || evalOp(op, in1Vals[i], in2Vals[i], constVal, inputVal) === targetVal) &&
+    sourcesComputeTargetFrom(targetVal, alive, comp, organs, chanId, op, constVal, inputVal, in1Vals, in2Vals, i + 1);
+}
+
+/** Every live cell in `comp` differentiated as organ `chanId` computes `targetVal`. */
+//@ pure
+//@ inline-ensures
+export function sourcesComputeTarget(
+  targetVal: number, alive: boolean[], comp: boolean[], organs: number[], chanId: number,
+  op: number, constVal: number, inputVal: number, in1Vals: number[], in2Vals: number[],
+): boolean {
+  //@ requires alive.length === comp.length && alive.length === organs.length && alive.length === in1Vals.length && alive.length === in2Vals.length
+  //@ ensures \result === forall(k, 0 <= k && k < alive.length && alive[k] && comp[k] && organs[k] === chanId ==> evalOp(op, in1Vals[k], in2Vals[k], constVal, inputVal) === targetVal)
+  return sourcesComputeTargetFrom(targetVal, alive, comp, organs, chanId, op, constVal, inputVal, in1Vals, in2Vals, 0);
+}
+
+/** Iterates the exact verified `stepSignalGrid` for `t` synchronous rounds from `st0`. */
+//@ pure
+//@ inline-ensures
+export function signalSteps(
+  t: number,
+  alive: boolean[], organs: number[], chanId: number,
+  op: number, constVal: number, inputVal: number,
+  in1Vals: number[], in2Vals: number[], st0: SignalGridOut,
+  n0: number[], n1: number[], n2: number[], n3: number[],
+  horizon: number,
+): SignalGridOut {
+  //@ type t nat
+  //@ requires validTopology(alive, n0, n1, n2, n3)
+  //@ requires organs.length === alive.length && in1Vals.length === alive.length && in2Vals.length === alive.length
+  //@ requires st0.vals.length === alive.length && st0.hops.length === alive.length
+  //@ requires horizon >= 1
+  //@ decreases t
+  //@ ensures \result.vals.length === alive.length && \result.hops.length === alive.length
+  if (t === 0) return st0;
+  const prev = signalSteps(t - 1, alive, organs, chanId, op, constVal, inputVal, in1Vals, in2Vals, st0, n0, n1, n2, n3, horizon);
+  return stepSignalGrid(alive, organs, chanId, op, constVal, inputVal, in1Vals, in2Vals, prev.vals, prev.hops, n0, n1, n2, n3, horizon);
+}
+
+// ── Self-Stabilization Theorem Lemmas (Declared in TS, Discharged in Dafny) ─
+
+/**
+ * THEOREM 1 (Universal Finite-Time Ghost-Root Eradication):
+ * From ANY arbitrary corrupted state `st0` (including fake `dist = 0` or
+ * negative distances), after `horizon + 1` synchronous ticks of `stepPoleGrid`,
+ * every ghost root `R` in any closed component `comp` is 100% eradicated.
+ */
+//@ pure
+export function theorem_ghostRootEradication(
+  alive: boolean[], bioIds: number[], comp: boolean[], st0: PoleGridOut,
+  n0: number[], n1: number[], n2: number[], n3: number[],
+  horizon: number, R: number,
+): boolean {
+  //@ requires validTopology(alive, n0, n1, n2, n3)
+  //@ requires componentClosed(alive, comp, n0, n1, n2, n3)
+  //@ requires bioIds.length === alive.length && st0.roots.length === alive.length && st0.dists.length === alive.length
+  //@ requires horizon >= 1
+  //@ requires isGhostRoot(R, alive, bioIds, comp)
+  //@ ensures ghostEradicated(R, alive, comp, poleSteps(horizon + 1, alive, bioIds, st0, n0, n1, n2, n3, horizon))
+  return true;
+}
+
+/**
+ * THEOREM 2 (True-Head Anchoring & Closure):
+ * Once all ghost roots above `bioIds[head]` are flushed, `noRootExceeds` is
+ * closed under `stepPoleGrid` and the true Head locks permanently to `(bioIds[head], 0)`.
+ */
+//@ pure
+export function theorem_trueHeadAnchoring(
+  head: number,
+  alive: boolean[], bioIds: number[], comp: boolean[], st: PoleGridOut,
+  n0: number[], n1: number[], n2: number[], n3: number[],
+  horizon: number,
+): boolean {
+  //@ requires validTopology(alive, n0, n1, n2, n3)
+  //@ requires componentClosed(alive, comp, n0, n1, n2, n3)
+  //@ requires bioIds.length === alive.length && st.roots.length === alive.length && st.dists.length === alive.length
+  //@ requires horizon >= 1
+  //@ requires isMaxHead(head, alive, bioIds, comp)
+  //@ requires noRootExceeds(bioIds[head], alive, comp, st)
+  //@ ensures noRootExceeds(bioIds[head], alive, comp, stepPoleGrid(alive, bioIds, st.roots, st.dists, n0, n1, n2, n3, horizon))
+  //@ ensures stepPoleGrid(alive, bioIds, st.roots, st.dists, n0, n1, n2, n3, horizon).roots[head] === bioIds[head]
+  //@ ensures stepPoleGrid(alive, bioIds, st.roots, st.dists, n0, n1, n2, n3, horizon).dists[head] === 0
+  return true;
+}
+
+/**
+ * THEOREM 3 (Geodesic Wave Path Convergence from Arbitrary Corrupted State):
+ * Starting from ANY arbitrary corrupted state `st0`, for ANY live path `path`
+ * inside `comp` from `head` (`path[0] === head`) to `dst = path[path.length - 1]`
+ * of length `L = path.length - 1 <= horizon`, after `(horizon + 2) + L` ticks
+ * `dst` has provably adopted `bioIds[head]` with `dist <= L`!
+ */
+//@ pure
+export function theorem_geodesicPathConvergence(
+  head: number, path: number[],
+  alive: boolean[], bioIds: number[], comp: boolean[], st0: PoleGridOut,
+  n0: number[], n1: number[], n2: number[], n3: number[],
+  horizon: number,
+): boolean {
+  //@ requires validTopology(alive, n0, n1, n2, n3)
+  //@ requires componentClosed(alive, comp, n0, n1, n2, n3)
+  //@ requires bioIds.length === alive.length && st0.roots.length === alive.length && st0.dists.length === alive.length
+  //@ requires horizon >= 1
+  //@ requires isMaxHead(head, alive, bioIds, comp)
+  //@ requires isLivePathPrefix(path, path.length, alive, comp, n0, n1, n2, n3)
+  //@ requires path[0] === head && path.length - 1 <= horizon
+  //@ ensures poleSteps(horizon + 1 + path.length, alive, bioIds, st0, n0, n1, n2, n3, horizon).roots[path[path.length - 1]] === bioIds[head]
+  //@ ensures poleSteps(horizon + 1 + path.length, alive, bioIds, st0, n0, n1, n2, n3, horizon).dists[path[path.length - 1]] <= path.length - 1
+  return true;
+}
+
+/**
+ * THEOREM 4 (Planarian Bisection Twin-Regeneration):
+ * Slicing the tissue into two closed fragments `compA` and `compB` guarantees
+ * from ANY corrupted state `st0` that after `horizon + 2` ticks, BOTH twins
+ * flush all foreign roots and independently lock to their own Heads `headA`, `headB`.
+ */
+//@ pure
+export function theorem_planarianBisection(
+  headA: number, headB: number,
+  alive: boolean[], bioIds: number[], compA: boolean[], compB: boolean[], st0: PoleGridOut,
+  n0: number[], n1: number[], n2: number[], n3: number[],
+  horizon: number,
+): boolean {
+  //@ requires validTopology(alive, n0, n1, n2, n3)
+  //@ requires componentClosed(alive, compA, n0, n1, n2, n3)
+  //@ requires componentClosed(alive, compB, n0, n1, n2, n3)
+  //@ requires bioIds.length === alive.length && st0.roots.length === alive.length && st0.dists.length === alive.length
+  //@ requires horizon >= 1
+  //@ requires isMaxHead(headA, alive, bioIds, compA)
+  //@ requires isMaxHead(headB, alive, bioIds, compB)
+  //@ ensures noRootExceeds(bioIds[headA], alive, compA, poleSteps(horizon + 2, alive, bioIds, st0, n0, n1, n2, n3, horizon))
+  //@ ensures noRootExceeds(bioIds[headB], alive, compB, poleSteps(horizon + 2, alive, bioIds, st0, n0, n1, n2, n3, horizon))
+  //@ ensures poleSteps(horizon + 2, alive, bioIds, st0, n0, n1, n2, n3, horizon).roots[headA] === bioIds[headA]
+  //@ ensures poleSteps(horizon + 2, alive, bioIds, st0, n0, n1, n2, n3, horizon).dists[headA] === 0
+  //@ ensures poleSteps(horizon + 2, alive, bioIds, st0, n0, n1, n2, n3, horizon).roots[headB] === bioIds[headB]
+  //@ ensures poleSteps(horizon + 2, alive, bioIds, st0, n0, n1, n2, n3, horizon).dists[headB] === 0
+  return true;
+}
+
+/**
+ * THEOREM 5 (Signal Wave Cleaning & Lyapunov Flush):
+ * From ANY corrupted signal state `st0`, after `t` ticks (`1 <= t <= horizon`),
+ * every live cell in `comp` with `hop < t` carries the exact compiled `targetVal`.
+ */
+//@ pure
+export function theorem_signalWaveSelfStabilization(
+  t: number, targetVal: number,
+  alive: boolean[], comp: boolean[], organs: number[], chanId: number,
+  op: number, constVal: number, inputVal: number,
+  in1Vals: number[], in2Vals: number[], st0: SignalGridOut,
+  n0: number[], n1: number[], n2: number[], n3: number[],
+  horizon: number,
+): boolean {
+  //@ type t nat
+  //@ requires validTopology(alive, n0, n1, n2, n3)
+  //@ requires componentClosed(alive, comp, n0, n1, n2, n3)
+  //@ requires organs.length === alive.length && in1Vals.length === alive.length && in2Vals.length === alive.length
+  //@ requires st0.vals.length === alive.length && st0.hops.length === alive.length
+  //@ requires horizon >= 1 && 1 <= t && t <= horizon
+  //@ requires sourcesComputeTarget(targetVal, alive, comp, organs, chanId, op, constVal, inputVal, in1Vals, in2Vals)
+  //@ ensures signalCleanBelow(targetVal, t, alive, comp, signalSteps(t, alive, organs, chanId, op, constVal, inputVal, in1Vals, in2Vals, st0, n0, n1, n2, n3, horizon))
+  return true;
+}
+
+/**
+ * THEOREM 6 (End-to-End Signal Path Convergence Around Wounds):
+ * From ANY corrupted signal state `st0`, if `path` is ANY surviving live path
+ * in `comp` from ANY Organ-`chanId` cell (`organs[path[0]] === chanId`) to
+ * `dst = path[path.length - 1]` of length `L = path.length - 1 < horizon`, then
+ * after `path.length` ticks `dst` provably achieves `hop <= L` AND `val === targetVal`!
+ */
+//@ pure
+export function theorem_signalPathConvergence(
+  path: number[], targetVal: number,
+  alive: boolean[], comp: boolean[], organs: number[], chanId: number,
+  op: number, constVal: number, inputVal: number,
+  in1Vals: number[], in2Vals: number[], st0: SignalGridOut,
+  n0: number[], n1: number[], n2: number[], n3: number[],
+  horizon: number,
+): boolean {
+  //@ requires validTopology(alive, n0, n1, n2, n3)
+  //@ requires componentClosed(alive, comp, n0, n1, n2, n3)
+  //@ requires organs.length === alive.length && in1Vals.length === alive.length && in2Vals.length === alive.length
+  //@ requires st0.vals.length === alive.length && st0.hops.length === alive.length
+  //@ requires horizon >= 1
+  //@ requires sourcesComputeTarget(targetVal, alive, comp, organs, chanId, op, constVal, inputVal, in1Vals, in2Vals)
+  //@ requires isLivePathPrefix(path, path.length, alive, comp, n0, n1, n2, n3)
+  //@ requires organs[path[0]] === chanId && path.length <= horizon
+  //@ ensures signalSteps(path.length, alive, organs, chanId, op, constVal, inputVal, in1Vals, in2Vals, st0, n0, n1, n2, n3, horizon).hops[path[path.length - 1]] <= path.length - 1
+  //@ ensures signalSteps(path.length, alive, organs, chanId, op, constVal, inputVal, in1Vals, in2Vals, st0, n0, n1, n2, n3, horizon).vals[path[path.length - 1]] === targetVal
+  return true;
+}
+
+/**
+ * THEOREM 7 (Byzantine Quorum Masking):
+ * Up to 1 arbitrary corruption in a 3-cell quorum (or 2 corruptions in a
+ * 5-cell von Neumann quorum) is masked with zero residual error.
+ */
+//@ pure
+export function theorem_byzantineQuorumMasking(v: number, bad1: number, bad2: number): boolean {
+  //@ ensures majority3(v, v, bad1) === v && majority3(v, bad1, v) === v && majority3(bad1, v, v) === v
+  //@ ensures median3(v, v, bad1) === v && median3(v, bad1, v) === v && median3(bad1, v, v) === v
+  //@ ensures majority5(v, v, v, bad1, bad2) === v && majority5(v, bad1, v, bad2, v) === v && majority5(bad1, bad2, v, v, v) === v
+  return true;
 }

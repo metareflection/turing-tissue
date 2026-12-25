@@ -381,7 +381,548 @@ lemma majority5_ensures(a: int, b: int, c: int, d: int, e: int)
 {
 }
 
-method stepPoleGrid(alive: seq<bool>, bioIds: seq<int>, roots: seq<int>, dists: seq<int>, n0: seq<int>, n1: seq<int>, n2: seq<int>, n3: seq<int>, horizon: int) returns (res: PoleGridOut)
+function validTopologyFrom(alive: seq<bool>, n0: seq<int>, n1: seq<int>, n2: seq<int>, n3: seq<int>, i: nat): (res: bool)
+  requires (|alive| == |n0|)
+  requires (|alive| == |n1|)
+  requires (|alive| == |n2|)
+  requires (|alive| == |n3|)
+  requires (i <= |alive|)
+  ensures (res == forall k: int :: ((i <= k) ==> (k < |alive|) ==> ((((((((-1 <= n0[k]) && (n0[k] < |alive|)) && (-1 <= n1[k])) && (n1[k] < |alive|)) && (-1 <= n2[k])) && (n2[k] < |alive|)) && (-1 <= n3[k])) && (n3[k] < |alive|))))
+  decreases (|alive| - i)
+{
+  ((i >= |alive|) || (var ok := ((((((((-1 <= n0[i]) && (n0[i] < |alive|)) && (-1 <= n1[i])) && (n1[i] < |alive|)) && (-1 <= n2[i])) && (n2[i] < |alive|)) && (-1 <= n3[i])) && (n3[i] < |alive|)); (ok && validTopologyFrom(alive, n0, n1, n2, n3, (i + 1)))))
+}
+
+function validTopology(alive: seq<bool>, n0: seq<int>, n1: seq<int>, n2: seq<int>, n3: seq<int>): (res: bool)
+  ensures (res == (((((|alive| == |n0|) && (|alive| == |n1|)) && (|alive| == |n2|)) && (|alive| == |n3|)) && forall k: int :: ((0 <= k) ==> (k < |alive|) ==> ((((((((-1 <= n0[k]) && (n0[k] < |alive|)) && (-1 <= n1[k])) && (n1[k] < |alive|)) && (-1 <= n2[k])) && (n2[k] < |alive|)) && (-1 <= n3[k])) && (n3[k] < |alive|)))))
+{
+  if ((((|alive| != |n0|) || (|alive| != |n1|)) || (|alive| != |n2|)) || (|alive| != |n3|)) then
+    false
+  else
+    validTopologyFrom(alive, n0, n1, n2, n3, 0)
+}
+
+function isNeighbor(k: int, nb: int, n0: seq<int>, n1: seq<int>, n2: seq<int>, n3: seq<int>): bool
+  requires (|n0| == |n1|)
+  requires (|n0| == |n2|)
+  requires (|n0| == |n3|)
+  requires (0 <= k)
+  requires (k < |n0|)
+{
+  ((nb >= 0) && ((((nb == n0[k]) || (nb == n1[k])) || (nb == n2[k])) || (nb == n3[k])))
+}
+
+function componentClosedFrom(alive: seq<bool>, comp: seq<bool>, n0: seq<int>, n1: seq<int>, n2: seq<int>, n3: seq<int>, i: nat): bool
+  requires validTopology(alive, n0, n1, n2, n3)
+  requires (|comp| == |alive|)
+  requires (i <= |alive|)
+  decreases (|alive| - i)
+{
+  ((i >= |alive|) || (var ok := ((!(alive[i]) || !(comp[i])) || ((((!(nbAliveAt(alive, n0[i])) || comp[n0[i]]) && (!(nbAliveAt(alive, n1[i])) || comp[n1[i]])) && (!(nbAliveAt(alive, n2[i])) || comp[n2[i]])) && (!(nbAliveAt(alive, n3[i])) || comp[n3[i]]))); (ok && componentClosedFrom(alive, comp, n0, n1, n2, n3, (i + 1)))))
+}
+
+lemma componentClosedFrom_ensures(alive: seq<bool>, comp: seq<bool>, n0: seq<int>, n1: seq<int>, n2: seq<int>, n3: seq<int>, i: nat)
+  requires validTopology(alive, n0, n1, n2, n3)
+  requires (|comp| == |alive|)
+  requires (i <= |alive|)
+  ensures (componentClosedFrom(alive, comp, n0, n1, n2, n3, i) == forall k: int :: ((i <= k) ==> (k < |alive|) ==> alive[k] ==> comp[k] ==> ((((!(nbAliveAt(alive, n0[k])) || comp[n0[k]]) && (!(nbAliveAt(alive, n1[k])) || comp[n1[k]])) && (!(nbAliveAt(alive, n2[k])) || comp[n2[k]])) && (!(nbAliveAt(alive, n3[k])) || comp[n3[k]]))))
+  decreases |alive| - i
+{
+  if i < |alive| {
+    componentClosedFrom_ensures(alive, comp, n0, n1, n2, n3, i + 1);
+  }
+}
+
+function componentClosed(alive: seq<bool>, comp: seq<bool>, n0: seq<int>, n1: seq<int>, n2: seq<int>, n3: seq<int>): bool
+  requires validTopology(alive, n0, n1, n2, n3)
+{
+  if (|comp| != |alive|) then
+    false
+  else
+    componentClosedFrom(alive, comp, n0, n1, n2, n3, 0)
+}
+
+lemma componentClosed_ensures(alive: seq<bool>, comp: seq<bool>, n0: seq<int>, n1: seq<int>, n2: seq<int>, n3: seq<int>)
+  requires validTopology(alive, n0, n1, n2, n3)
+  ensures (componentClosed(alive, comp, n0, n1, n2, n3) == ((|comp| == |alive|) && forall k: int :: ((0 <= k) ==> (k < |alive|) ==> alive[k] ==> comp[k] ==> ((((!(nbAliveAt(alive, n0[k])) || comp[n0[k]]) && (!(nbAliveAt(alive, n1[k])) || comp[n1[k]])) && (!(nbAliveAt(alive, n2[k])) || comp[n2[k]])) && (!(nbAliveAt(alive, n3[k])) || comp[n3[k]])))))
+{
+  if |comp| == |alive| {
+    componentClosedFrom_ensures(alive, comp, n0, n1, n2, n3, 0);
+  }
+}
+
+function isLivePathPrefix(path: seq<int>, len: nat, alive: seq<bool>, comp: seq<bool>, n0: seq<int>, n1: seq<int>, n2: seq<int>, n3: seq<int>): (res: bool)
+  requires validTopology(alive, n0, n1, n2, n3)
+  requires (|comp| == |alive|)
+  requires (len <= |path|)
+  ensures (res == (((len >= 1) && forall j: int :: ((0 <= j) ==> (j < len) ==> ((((0 <= path[j]) && (path[j] < |alive|)) && alive[path[j]]) && comp[path[j]]))) && forall j: int :: ((1 <= j) ==> (j < len) ==> isNeighbor(path[j], path[(j - 1)], n0, n1, n2, n3))))
+  decreases len
+{
+  if (len == 0) then
+    false
+  else
+    var last := path[(len - 1)];
+    var nodeOk := ((((0 <= last) && (last < |alive|)) && alive[last]) && comp[last]);
+    if (len == 1) then
+      nodeOk
+    else
+      var edgeOk := (nodeOk && isNeighbor(last, path[(len - 2)], n0, n1, n2, n3));
+      (edgeOk && isLivePathPrefix(path, (len - 1), alive, comp, n0, n1, n2, n3))
+}
+
+function isGhostRootFrom(R: int, alive: seq<bool>, bioIds: seq<int>, comp: seq<bool>, i: nat): (res: bool)
+  requires (|alive| == |bioIds|)
+  requires (|alive| == |comp|)
+  requires (i <= |alive|)
+  ensures (res == forall k: int :: ((i <= k) ==> (k < |alive|) ==> alive[k] ==> comp[k] ==> (bioIds[k] != R)))
+  decreases (|alive| - i)
+{
+  ((i >= |alive|) || (((!(alive[i]) || !(comp[i])) || (bioIds[i] != R)) && isGhostRootFrom(R, alive, bioIds, comp, (i + 1))))
+}
+
+function isGhostRoot(R: int, alive: seq<bool>, bioIds: seq<int>, comp: seq<bool>): (res: bool)
+  requires (|alive| == |bioIds|)
+  requires (|alive| == |comp|)
+  ensures (res == forall k: int :: ((0 <= k) ==> (k < |alive|) ==> alive[k] ==> comp[k] ==> (bioIds[k] != R)))
+{
+  isGhostRootFrom(R, alive, bioIds, comp, 0)
+}
+
+function ghostAtLeastFrom(R: int, minD: int, alive: seq<bool>, comp: seq<bool>, st: PoleGridOut, i: nat): (res: bool)
+  requires (|alive| == |comp|)
+  requires (|alive| == |st.roots|)
+  requires (|alive| == |st.dists|)
+  requires (i <= |alive|)
+  ensures (res == forall k: int :: ((i <= k) ==> (k < |alive|) ==> alive[k] ==> comp[k] ==> (st.roots[k] == R) ==> (st.dists[k] >= minD)))
+  decreases (|alive| - i)
+{
+  ((i >= |alive|) || ((((!(alive[i]) || !(comp[i])) || (st.roots[i] != R)) || (st.dists[i] >= minD)) && ghostAtLeastFrom(R, minD, alive, comp, st, (i + 1))))
+}
+
+function ghostAtLeast(R: int, minD: int, alive: seq<bool>, comp: seq<bool>, st: PoleGridOut): (res: bool)
+  requires (|alive| == |comp|)
+  requires (|alive| == |st.roots|)
+  requires (|alive| == |st.dists|)
+  ensures (res == forall k: int :: ((0 <= k) ==> (k < |alive|) ==> alive[k] ==> comp[k] ==> (st.roots[k] == R) ==> (st.dists[k] >= minD)))
+{
+  ghostAtLeastFrom(R, minD, alive, comp, st, 0)
+}
+
+function ghostEradicatedFrom(R: int, alive: seq<bool>, comp: seq<bool>, st: PoleGridOut, i: nat): (res: bool)
+  requires (|alive| == |comp|)
+  requires (|alive| == |st.roots|)
+  requires (|alive| == |st.dists|)
+  requires (i <= |alive|)
+  ensures (res == forall k: int :: ((i <= k) ==> (k < |alive|) ==> alive[k] ==> comp[k] ==> (st.roots[k] != R)))
+  decreases (|alive| - i)
+{
+  ((i >= |alive|) || (((!(alive[i]) || !(comp[i])) || (st.roots[i] != R)) && ghostEradicatedFrom(R, alive, comp, st, (i + 1))))
+}
+
+function ghostEradicated(R: int, alive: seq<bool>, comp: seq<bool>, st: PoleGridOut): (res: bool)
+  requires (|alive| == |comp|)
+  requires (|alive| == |st.roots|)
+  requires (|alive| == |st.dists|)
+  ensures (res == forall k: int :: ((0 <= k) ==> (k < |alive|) ==> alive[k] ==> comp[k] ==> (st.roots[k] != R)))
+{
+  ghostEradicatedFrom(R, alive, comp, st, 0)
+}
+
+function isMaxHeadFrom(head: int, alive: seq<bool>, bioIds: seq<int>, comp: seq<bool>, i: nat): (res: bool)
+  requires (|alive| == |bioIds|)
+  requires (|alive| == |comp|)
+  requires (0 <= head)
+  requires (head < |alive|)
+  requires (i <= |alive|)
+  ensures (res == forall k: int :: ((i <= k) ==> (k < |alive|) ==> alive[k] ==> comp[k] ==> (k != head) ==> (bioIds[k] < bioIds[head])))
+  decreases (|alive| - i)
+{
+  ((i >= |alive|) || ((((!(alive[i]) || !(comp[i])) || (i == head)) || (bioIds[i] < bioIds[head])) && isMaxHeadFrom(head, alive, bioIds, comp, (i + 1))))
+}
+
+function isMaxHead(head: int, alive: seq<bool>, bioIds: seq<int>, comp: seq<bool>): (res: bool)
+  requires (|alive| == |bioIds|)
+  requires (|alive| == |comp|)
+  ensures (res == (((((0 <= head) && (head < |alive|)) && alive[head]) && comp[head]) && forall k: int :: ((0 <= k) ==> (k < |alive|) ==> alive[k] ==> comp[k] ==> (k != head) ==> (bioIds[k] < bioIds[head]))))
+{
+  if ((((head < 0) || (head >= |alive|)) || !(alive[head])) || !(comp[head])) then
+    false
+  else
+    isMaxHeadFrom(head, alive, bioIds, comp, 0)
+}
+
+function noRootExceedsFrom(maxId: int, alive: seq<bool>, comp: seq<bool>, st: PoleGridOut, i: nat): (res: bool)
+  requires (|alive| == |comp|)
+  requires (|alive| == |st.roots|)
+  requires (|alive| == |st.dists|)
+  requires (i <= |alive|)
+  ensures (res == forall k: int :: ((i <= k) ==> (k < |alive|) ==> alive[k] ==> comp[k] ==> (st.roots[k] <= maxId)))
+  decreases (|alive| - i)
+{
+  ((i >= |alive|) || (((!(alive[i]) || !(comp[i])) || (st.roots[i] <= maxId)) && noRootExceedsFrom(maxId, alive, comp, st, (i + 1))))
+}
+
+function noRootExceeds(maxId: int, alive: seq<bool>, comp: seq<bool>, st: PoleGridOut): (res: bool)
+  requires (|alive| == |comp|)
+  requires (|alive| == |st.roots|)
+  requires (|alive| == |st.dists|)
+  ensures (res == forall k: int :: ((0 <= k) ==> (k < |alive|) ==> alive[k] ==> comp[k] ==> (st.roots[k] <= maxId)))
+{
+  noRootExceedsFrom(maxId, alive, comp, st, 0)
+}
+
+function poleSteps(t: nat, alive: seq<bool>, bioIds: seq<int>, st0: PoleGridOut, n0: seq<int>, n1: seq<int>, n2: seq<int>, n3: seq<int>, horizon: int): (res: PoleGridOut)
+  requires validTopology(alive, n0, n1, n2, n3)
+  requires (|bioIds| == |alive|)
+  requires (|st0.roots| == |alive|)
+  requires (|st0.dists| == |alive|)
+  requires (horizon >= 1)
+  ensures (|res.roots| == |alive|)
+  ensures (|res.dists| == |alive|)
+  decreases t
+{
+  if (t == 0) then
+    st0
+  else
+    var prev := poleSteps((t - 1), alive, bioIds, st0, n0, n1, n2, n3, horizon);
+    stepPoleGrid(alive, bioIds, prev.roots, prev.dists, n0, n1, n2, n3, horizon)
+}
+
+function signalCleanBelowFrom(targetVal: int, cleanRadius: int, alive: seq<bool>, comp: seq<bool>, st: SignalGridOut, i: nat): (res: bool)
+  requires (|alive| == |comp|)
+  requires (|alive| == |st.vals|)
+  requires (|alive| == |st.hops|)
+  requires (i <= |alive|)
+  ensures (res == forall k: int :: ((i <= k) ==> (k < |alive|) ==> alive[k] ==> comp[k] ==> (st.hops[k] < cleanRadius) ==> (st.vals[k] == targetVal)))
+  decreases (|alive| - i)
+{
+  ((i >= |alive|) || ((((!(alive[i]) || !(comp[i])) || (st.hops[i] >= cleanRadius)) || (st.vals[i] == targetVal)) && signalCleanBelowFrom(targetVal, cleanRadius, alive, comp, st, (i + 1))))
+}
+
+function signalCleanBelow(targetVal: int, cleanRadius: int, alive: seq<bool>, comp: seq<bool>, st: SignalGridOut): (res: bool)
+  requires (|alive| == |comp|)
+  requires (|alive| == |st.vals|)
+  requires (|alive| == |st.hops|)
+  ensures (res == forall k: int :: ((0 <= k) ==> (k < |alive|) ==> alive[k] ==> comp[k] ==> (st.hops[k] < cleanRadius) ==> (st.vals[k] == targetVal)))
+{
+  signalCleanBelowFrom(targetVal, cleanRadius, alive, comp, st, 0)
+}
+
+function sourcesComputeTargetFrom(targetVal: int, alive: seq<bool>, comp: seq<bool>, organs: seq<int>, chanId: int, op: int, constVal: int, inputVal: int, in1Vals: seq<int>, in2Vals: seq<int>, i: nat): (res: bool)
+  requires (|alive| == |comp|)
+  requires (|alive| == |organs|)
+  requires (|alive| == |in1Vals|)
+  requires (|alive| == |in2Vals|)
+  requires (i <= |alive|)
+  ensures (res == forall k: int :: ((i <= k) ==> (k < |alive|) ==> alive[k] ==> comp[k] ==> (organs[k] == chanId) ==> (evalOp(op, in1Vals[k], in2Vals[k], constVal, inputVal) == targetVal)))
+  decreases (|alive| - i)
+{
+  ((i >= |alive|) || ((((!(alive[i]) || !(comp[i])) || (organs[i] != chanId)) || (evalOp(op, in1Vals[i], in2Vals[i], constVal, inputVal) == targetVal)) && sourcesComputeTargetFrom(targetVal, alive, comp, organs, chanId, op, constVal, inputVal, in1Vals, in2Vals, (i + 1))))
+}
+
+function sourcesComputeTarget(targetVal: int, alive: seq<bool>, comp: seq<bool>, organs: seq<int>, chanId: int, op: int, constVal: int, inputVal: int, in1Vals: seq<int>, in2Vals: seq<int>): (res: bool)
+  requires (|alive| == |comp|)
+  requires (|alive| == |organs|)
+  requires (|alive| == |in1Vals|)
+  requires (|alive| == |in2Vals|)
+  ensures (res == forall k: int :: ((0 <= k) ==> (k < |alive|) ==> alive[k] ==> comp[k] ==> (organs[k] == chanId) ==> (evalOp(op, in1Vals[k], in2Vals[k], constVal, inputVal) == targetVal)))
+{
+  sourcesComputeTargetFrom(targetVal, alive, comp, organs, chanId, op, constVal, inputVal, in1Vals, in2Vals, 0)
+}
+
+function signalSteps(t: nat, alive: seq<bool>, organs: seq<int>, chanId: int, op: int, constVal: int, inputVal: int, in1Vals: seq<int>, in2Vals: seq<int>, st0: SignalGridOut, n0: seq<int>, n1: seq<int>, n2: seq<int>, n3: seq<int>, horizon: int): (res: SignalGridOut)
+  requires validTopology(alive, n0, n1, n2, n3)
+  requires (|organs| == |alive|)
+  requires (|in1Vals| == |alive|)
+  requires (|in2Vals| == |alive|)
+  requires (|st0.vals| == |alive|)
+  requires (|st0.hops| == |alive|)
+  requires (horizon >= 1)
+  ensures (|res.vals| == |alive|)
+  ensures (|res.hops| == |alive|)
+  decreases t
+{
+  if (t == 0) then
+    st0
+  else
+    var prev := signalSteps((t - 1), alive, organs, chanId, op, constVal, inputVal, in1Vals, in2Vals, st0, n0, n1, n2, n3, horizon);
+    stepSignalGrid(alive, organs, chanId, op, constVal, inputVal, in1Vals, in2Vals, prev.vals, prev.hops, n0, n1, n2, n3, horizon)
+}
+
+function theorem_ghostRootEradication(alive: seq<bool>, bioIds: seq<int>, comp: seq<bool>, st0: PoleGridOut, n0: seq<int>, n1: seq<int>, n2: seq<int>, n3: seq<int>, horizon: int, R: int): bool
+  requires validTopology(alive, n0, n1, n2, n3)
+  requires componentClosed(alive, comp, n0, n1, n2, n3)
+  requires (|bioIds| == |alive|)
+  requires (|st0.roots| == |alive|)
+  requires (|st0.dists| == |alive|)
+  requires (horizon >= 1)
+  requires isGhostRoot(R, alive, bioIds, comp)
+{
+  true
+}
+
+lemma theorem_ghostRootEradication_ensures(alive: seq<bool>, bioIds: seq<int>, comp: seq<bool>, st0: PoleGridOut, n0: seq<int>, n1: seq<int>, n2: seq<int>, n3: seq<int>, horizon: int, R: int)
+  requires validTopology(alive, n0, n1, n2, n3)
+  requires componentClosed(alive, comp, n0, n1, n2, n3)
+  requires (|bioIds| == |alive|)
+  requires (|st0.roots| == |alive|)
+  requires (|st0.dists| == |alive|)
+  requires (horizon >= 1)
+  requires isGhostRoot(R, alive, bioIds, comp)
+  ensures ghostEradicated(R, alive, comp, poleSteps((horizon + 1), alive, bioIds, st0, n0, n1, n2, n3, horizon))
+{
+  GhostLyapunovInduction(horizon + 1, R, alive, bioIds, comp, st0, n0, n1, n2, n3, horizon);
+}
+
+function theorem_trueHeadAnchoring(head: int, alive: seq<bool>, bioIds: seq<int>, comp: seq<bool>, st: PoleGridOut, n0: seq<int>, n1: seq<int>, n2: seq<int>, n3: seq<int>, horizon: int): bool
+  requires validTopology(alive, n0, n1, n2, n3)
+  requires componentClosed(alive, comp, n0, n1, n2, n3)
+  requires (|bioIds| == |alive|)
+  requires (|st.roots| == |alive|)
+  requires (|st.dists| == |alive|)
+  requires (horizon >= 1)
+  requires isMaxHead(head, alive, bioIds, comp)
+  requires noRootExceeds(bioIds[head], alive, comp, st)
+{
+  true
+}
+
+lemma theorem_trueHeadAnchoring_ensures(head: int, alive: seq<bool>, bioIds: seq<int>, comp: seq<bool>, st: PoleGridOut, n0: seq<int>, n1: seq<int>, n2: seq<int>, n3: seq<int>, horizon: int)
+  requires validTopology(alive, n0, n1, n2, n3)
+  requires componentClosed(alive, comp, n0, n1, n2, n3)
+  requires (|bioIds| == |alive|)
+  requires (|st.roots| == |alive|)
+  requires (|st.dists| == |alive|)
+  requires (horizon >= 1)
+  requires isMaxHead(head, alive, bioIds, comp)
+  requires noRootExceeds(bioIds[head], alive, comp, st)
+  ensures noRootExceeds(bioIds[head], alive, comp, stepPoleGrid(alive, bioIds, st.roots, st.dists, n0, n1, n2, n3, horizon))
+  ensures (stepPoleGrid(alive, bioIds, st.roots, st.dists, n0, n1, n2, n3, horizon).roots[head] == bioIds[head])
+  ensures (stepPoleGrid(alive, bioIds, st.roots, st.dists, n0, n1, n2, n3, horizon).dists[head] == 0)
+{
+  var nxt := stepPoleGrid(alive, bioIds, st.roots, st.dists, n0, n1, n2, n3, horizon);
+  componentClosed_ensures(alive, comp, n0, n1, n2, n3);
+  forall k | 0 <= k < |alive| && alive[k] && comp[k]
+    ensures nxt.roots[k] <= bioIds[head]
+  {
+    stepPoleCell_ensures(
+      alive[k], bioIds[k],
+      nbAliveAt(alive, n0[k]), nbIntAt(st.roots, n0[k]), nbIntAt(st.dists, n0[k]),
+      nbAliveAt(alive, n1[k]), nbIntAt(st.roots, n1[k]), nbIntAt(st.dists, n1[k]),
+      nbAliveAt(alive, n2[k]), nbIntAt(st.roots, n2[k]), nbIntAt(st.dists, n2[k]),
+      nbAliveAt(alive, n3[k]), nbIntAt(st.roots, n3[k]), nbIntAt(st.dists, n3[k]),
+      horizon);
+  }
+  stepPoleCell_ensures(
+    alive[head], bioIds[head],
+    nbAliveAt(alive, n0[head]), nbIntAt(st.roots, n0[head]), nbIntAt(st.dists, n0[head]),
+    nbAliveAt(alive, n1[head]), nbIntAt(st.roots, n1[head]), nbIntAt(st.dists, n1[head]),
+    nbAliveAt(alive, n2[head]), nbIntAt(st.roots, n2[head]), nbIntAt(st.dists, n2[head]),
+    nbAliveAt(alive, n3[head]), nbIntAt(st.roots, n3[head]), nbIntAt(st.dists, n3[head]),
+    horizon);
+}
+
+function theorem_geodesicPathConvergence(head: int, path: seq<int>, alive: seq<bool>, bioIds: seq<int>, comp: seq<bool>, st0: PoleGridOut, n0: seq<int>, n1: seq<int>, n2: seq<int>, n3: seq<int>, horizon: int): bool
+  requires validTopology(alive, n0, n1, n2, n3)
+  requires componentClosed(alive, comp, n0, n1, n2, n3)
+  requires (|bioIds| == |alive|)
+  requires (|st0.roots| == |alive|)
+  requires (|st0.dists| == |alive|)
+  requires (horizon >= 1)
+  requires isMaxHead(head, alive, bioIds, comp)
+  requires isLivePathPrefix(path, |path|, alive, comp, n0, n1, n2, n3)
+  requires (path[0] == head)
+  requires ((|path| - 1) <= horizon)
+{
+  true
+}
+
+lemma theorem_geodesicPathConvergence_ensures(head: int, path: seq<int>, alive: seq<bool>, bioIds: seq<int>, comp: seq<bool>, st0: PoleGridOut, n0: seq<int>, n1: seq<int>, n2: seq<int>, n3: seq<int>, horizon: int)
+  requires validTopology(alive, n0, n1, n2, n3)
+  requires componentClosed(alive, comp, n0, n1, n2, n3)
+  requires (|bioIds| == |alive|)
+  requires (|st0.roots| == |alive|)
+  requires (|st0.dists| == |alive|)
+  requires (horizon >= 1)
+  requires isMaxHead(head, alive, bioIds, comp)
+  requires isLivePathPrefix(path, |path|, alive, comp, n0, n1, n2, n3)
+  requires (path[0] == head)
+  requires ((|path| - 1) <= horizon)
+  ensures (poleSteps(((horizon + 1) + |path|), alive, bioIds, st0, n0, n1, n2, n3, horizon).roots[path[(|path| - 1)]] == bioIds[head])
+  ensures (poleSteps(((horizon + 1) + |path|), alive, bioIds, st0, n0, n1, n2, n3, horizon).dists[path[(|path| - 1)]] <= (|path| - 1))
+{
+  GeodesicPathInduction(head, path, |path|, alive, bioIds, comp, st0, n0, n1, n2, n3, horizon);
+}
+
+function theorem_planarianBisection(headA: int, headB: int, alive: seq<bool>, bioIds: seq<int>, compA: seq<bool>, compB: seq<bool>, st0: PoleGridOut, n0: seq<int>, n1: seq<int>, n2: seq<int>, n3: seq<int>, horizon: int): bool
+  requires validTopology(alive, n0, n1, n2, n3)
+  requires componentClosed(alive, compA, n0, n1, n2, n3)
+  requires componentClosed(alive, compB, n0, n1, n2, n3)
+  requires (|bioIds| == |alive|)
+  requires (|st0.roots| == |alive|)
+  requires (|st0.dists| == |alive|)
+  requires (horizon >= 1)
+  requires isMaxHead(headA, alive, bioIds, compA)
+  requires isMaxHead(headB, alive, bioIds, compB)
+{
+  true
+}
+
+lemma theorem_planarianBisection_ensures(headA: int, headB: int, alive: seq<bool>, bioIds: seq<int>, compA: seq<bool>, compB: seq<bool>, st0: PoleGridOut, n0: seq<int>, n1: seq<int>, n2: seq<int>, n3: seq<int>, horizon: int)
+  requires validTopology(alive, n0, n1, n2, n3)
+  requires componentClosed(alive, compA, n0, n1, n2, n3)
+  requires componentClosed(alive, compB, n0, n1, n2, n3)
+  requires (|bioIds| == |alive|)
+  requires (|st0.roots| == |alive|)
+  requires (|st0.dists| == |alive|)
+  requires (horizon >= 1)
+  requires isMaxHead(headA, alive, bioIds, compA)
+  requires isMaxHead(headB, alive, bioIds, compB)
+  ensures noRootExceeds(bioIds[headA], alive, compA, poleSteps((horizon + 2), alive, bioIds, st0, n0, n1, n2, n3, horizon))
+  ensures noRootExceeds(bioIds[headB], alive, compB, poleSteps((horizon + 2), alive, bioIds, st0, n0, n1, n2, n3, horizon))
+  ensures (poleSteps((horizon + 2), alive, bioIds, st0, n0, n1, n2, n3, horizon).roots[headA] == bioIds[headA])
+  ensures (poleSteps((horizon + 2), alive, bioIds, st0, n0, n1, n2, n3, horizon).dists[headA] == 0)
+  ensures (poleSteps((horizon + 2), alive, bioIds, st0, n0, n1, n2, n3, horizon).roots[headB] == bioIds[headB])
+  ensures (poleSteps((horizon + 2), alive, bioIds, st0, n0, n1, n2, n3, horizon).dists[headB] == 0)
+{
+  var stMid := poleSteps(horizon + 1, alive, bioIds, st0, n0, n1, n2, n3, horizon);
+  forall k | 0 <= k < |alive| && alive[k] && compA[k]
+    ensures stMid.roots[k] <= bioIds[headA]
+  {
+    if stMid.roots[k] > bioIds[headA] {
+      theorem_ghostRootEradication_ensures(alive, bioIds, compA, st0, n0, n1, n2, n3, horizon, stMid.roots[k]);
+      assert false;
+    }
+  }
+  forall k | 0 <= k < |alive| && alive[k] && compB[k]
+    ensures stMid.roots[k] <= bioIds[headB]
+  {
+    if stMid.roots[k] > bioIds[headB] {
+      theorem_ghostRootEradication_ensures(alive, bioIds, compB, st0, n0, n1, n2, n3, horizon, stMid.roots[k]);
+      assert false;
+    }
+  }
+  theorem_trueHeadAnchoring_ensures(headA, alive, bioIds, compA, stMid, n0, n1, n2, n3, horizon);
+  theorem_trueHeadAnchoring_ensures(headB, alive, bioIds, compB, stMid, n0, n1, n2, n3, horizon);
+}
+
+function theorem_signalWaveSelfStabilization(t: nat, targetVal: int, alive: seq<bool>, comp: seq<bool>, organs: seq<int>, chanId: int, op: int, constVal: int, inputVal: int, in1Vals: seq<int>, in2Vals: seq<int>, st0: SignalGridOut, n0: seq<int>, n1: seq<int>, n2: seq<int>, n3: seq<int>, horizon: int): bool
+  requires validTopology(alive, n0, n1, n2, n3)
+  requires componentClosed(alive, comp, n0, n1, n2, n3)
+  requires (|organs| == |alive|)
+  requires (|in1Vals| == |alive|)
+  requires (|in2Vals| == |alive|)
+  requires (|st0.vals| == |alive|)
+  requires (|st0.hops| == |alive|)
+  requires (horizon >= 1)
+  requires (1 <= t)
+  requires (t <= horizon)
+  requires sourcesComputeTarget(targetVal, alive, comp, organs, chanId, op, constVal, inputVal, in1Vals, in2Vals)
+{
+  true
+}
+
+lemma theorem_signalWaveSelfStabilization_ensures(t: nat, targetVal: int, alive: seq<bool>, comp: seq<bool>, organs: seq<int>, chanId: int, op: int, constVal: int, inputVal: int, in1Vals: seq<int>, in2Vals: seq<int>, st0: SignalGridOut, n0: seq<int>, n1: seq<int>, n2: seq<int>, n3: seq<int>, horizon: int)
+  requires validTopology(alive, n0, n1, n2, n3)
+  requires componentClosed(alive, comp, n0, n1, n2, n3)
+  requires (|organs| == |alive|)
+  requires (|in1Vals| == |alive|)
+  requires (|in2Vals| == |alive|)
+  requires (|st0.vals| == |alive|)
+  requires (|st0.hops| == |alive|)
+  requires (horizon >= 1)
+  requires (1 <= t)
+  requires (t <= horizon)
+  requires sourcesComputeTarget(targetVal, alive, comp, organs, chanId, op, constVal, inputVal, in1Vals, in2Vals)
+  ensures signalCleanBelow(targetVal, t, alive, comp, signalSteps(t, alive, organs, chanId, op, constVal, inputVal, in1Vals, in2Vals, st0, n0, n1, n2, n3, horizon))
+  decreases t
+{
+  var prev := signalSteps(t - 1, alive, organs, chanId, op, constVal, inputVal, in1Vals, in2Vals, st0, n0, n1, n2, n3, horizon);
+  var nxt := signalSteps(t, alive, organs, chanId, op, constVal, inputVal, in1Vals, in2Vals, st0, n0, n1, n2, n3, horizon);
+  if t > 1 {
+    theorem_signalWaveSelfStabilization_ensures(t - 1, targetVal, alive, comp, organs, chanId, op, constVal, inputVal, in1Vals, in2Vals, st0, n0, n1, n2, n3, horizon);
+  }
+  componentClosed_ensures(alive, comp, n0, n1, n2, n3);
+  forall k | 0 <= k < |alive| && alive[k] && comp[k] && nxt.hops[k] < t
+    ensures nxt.vals[k] == targetVal
+  {
+    assert nxt.hops[k] < horizon;
+    stepSignalCell_ensures(
+      alive[k], organs[k] == chanId,
+      evalOp(op, in1Vals[k], in2Vals[k], constVal, inputVal),
+      nbAliveAt(alive, n0[k]), nbIntAt(prev.vals, n0[k]), nbIntAt(prev.hops, n0[k]),
+      nbAliveAt(alive, n1[k]), nbIntAt(prev.vals, n1[k]), nbIntAt(prev.hops, n1[k]),
+      nbAliveAt(alive, n2[k]), nbIntAt(prev.vals, n2[k]), nbIntAt(prev.hops, n2[k]),
+      nbAliveAt(alive, n3[k]), nbIntAt(prev.vals, n3[k]), nbIntAt(prev.hops, n3[k]),
+      horizon);
+  }
+}
+
+function theorem_signalPathConvergence(path: seq<int>, targetVal: int, alive: seq<bool>, comp: seq<bool>, organs: seq<int>, chanId: int, op: int, constVal: int, inputVal: int, in1Vals: seq<int>, in2Vals: seq<int>, st0: SignalGridOut, n0: seq<int>, n1: seq<int>, n2: seq<int>, n3: seq<int>, horizon: int): bool
+  requires validTopology(alive, n0, n1, n2, n3)
+  requires componentClosed(alive, comp, n0, n1, n2, n3)
+  requires (|organs| == |alive|)
+  requires (|in1Vals| == |alive|)
+  requires (|in2Vals| == |alive|)
+  requires (|st0.vals| == |alive|)
+  requires (|st0.hops| == |alive|)
+  requires (horizon >= 1)
+  requires sourcesComputeTarget(targetVal, alive, comp, organs, chanId, op, constVal, inputVal, in1Vals, in2Vals)
+  requires isLivePathPrefix(path, |path|, alive, comp, n0, n1, n2, n3)
+  requires (organs[path[0]] == chanId)
+  requires (|path| <= horizon)
+{
+  true
+}
+
+lemma theorem_signalPathConvergence_ensures(path: seq<int>, targetVal: int, alive: seq<bool>, comp: seq<bool>, organs: seq<int>, chanId: int, op: int, constVal: int, inputVal: int, in1Vals: seq<int>, in2Vals: seq<int>, st0: SignalGridOut, n0: seq<int>, n1: seq<int>, n2: seq<int>, n3: seq<int>, horizon: int)
+  requires validTopology(alive, n0, n1, n2, n3)
+  requires componentClosed(alive, comp, n0, n1, n2, n3)
+  requires (|organs| == |alive|)
+  requires (|in1Vals| == |alive|)
+  requires (|in2Vals| == |alive|)
+  requires (|st0.vals| == |alive|)
+  requires (|st0.hops| == |alive|)
+  requires (horizon >= 1)
+  requires sourcesComputeTarget(targetVal, alive, comp, organs, chanId, op, constVal, inputVal, in1Vals, in2Vals)
+  requires isLivePathPrefix(path, |path|, alive, comp, n0, n1, n2, n3)
+  requires (organs[path[0]] == chanId)
+  requires (|path| <= horizon)
+  ensures (signalSteps(|path|, alive, organs, chanId, op, constVal, inputVal, in1Vals, in2Vals, st0, n0, n1, n2, n3, horizon).hops[path[(|path| - 1)]] <= (|path| - 1))
+  ensures (signalSteps(|path|, alive, organs, chanId, op, constVal, inputVal, in1Vals, in2Vals, st0, n0, n1, n2, n3, horizon).vals[path[(|path| - 1)]] == targetVal)
+{
+  SignalPathHopInduction(path, |path|, alive, comp, organs, chanId, op, constVal, inputVal, in1Vals, in2Vals, st0, n0, n1, n2, n3, horizon);
+  theorem_signalWaveSelfStabilization_ensures(|path|, targetVal, alive, comp, organs, chanId, op, constVal, inputVal, in1Vals, in2Vals, st0, n0, n1, n2, n3, horizon);
+}
+
+function theorem_byzantineQuorumMasking(v: int, bad1: int, bad2: int): bool
+{
+  true
+}
+
+lemma theorem_byzantineQuorumMasking_ensures(v: int, bad1: int, bad2: int)
+  ensures (majority3(v, v, bad1) == v)
+  ensures (majority3(v, bad1, v) == v)
+  ensures (majority3(bad1, v, v) == v)
+  ensures (median3(v, v, bad1) == v)
+  ensures (median3(v, bad1, v) == v)
+  ensures (median3(bad1, v, v) == v)
+  ensures (majority5(v, v, v, bad1, bad2) == v)
+  ensures (majority5(v, bad1, v, bad2, v) == v)
+  ensures (majority5(bad1, bad2, v, v, v) == v)
+{
+  majority3_ensures(v, v, bad1);
+  majority3_ensures(v, bad1, v);
+  majority3_ensures(bad1, v, v);
+  median3_ensures(v, v, bad1);
+  median3_ensures(v, bad1, v);
+  median3_ensures(bad1, v, v);
+  majority5_ensures(v, v, v, bad1, bad2);
+  majority5_ensures(v, bad1, v, bad2, v);
+  majority5_ensures(bad1, bad2, v, v, v);
+}
+
+function stepPoleGrid_fun_spec(alive: seq<bool>, bioIds: seq<int>, roots: seq<int>, dists: seq<int>, n0: seq<int>, n1: seq<int>, n2: seq<int>, n3: seq<int>, horizon: int): PoleGridOut
   requires (|alive| == |bioIds|)
   requires (|alive| == |roots|)
   requires (|alive| == |dists|)
@@ -394,14 +935,46 @@ method stepPoleGrid(alive: seq<bool>, bioIds: seq<int>, roots: seq<int>, dists: 
   requires forall k: int :: ((0 <= k) ==> (k < |alive|) ==> ((-1 <= n1[k]) && (n1[k] < |alive|)))
   requires forall k: int :: ((0 <= k) ==> (k < |alive|) ==> ((-1 <= n2[k]) && (n2[k] < |alive|)))
   requires forall k: int :: ((0 <= k) ==> (k < |alive|) ==> ((-1 <= n3[k]) && (n3[k] < |alive|)))
-  ensures (|res.roots| == |alive|)
-  ensures (|res.dists| == |alive|)
-  ensures forall k: int :: ((0 <= k) ==> (k < |alive|) ==> ((0 <= res.dists[k]) && (res.dists[k] <= horizon)))
-  ensures forall k: int :: ((0 <= k) ==> (k < |alive|) ==> alive[k] ==> (res.roots[k] >= bioIds[k]))
-  ensures forall k: int :: ((0 <= k) ==> (k < |alive|) ==> alive[k] ==> ((res.dists[k] == 0) <==> (res.roots[k] == bioIds[k])))
-  ensures forall k: int :: ((0 <= k) ==> (k < |alive|) ==> (res.roots[k] == stepPoleCell(alive[k], bioIds[k], nbAliveAt(alive, n0[k]), nbIntAt(roots, n0[k]), nbIntAt(dists, n0[k]), nbAliveAt(alive, n1[k]), nbIntAt(roots, n1[k]), nbIntAt(dists, n1[k]), nbAliveAt(alive, n2[k]), nbIntAt(roots, n2[k]), nbIntAt(dists, n2[k]), nbAliveAt(alive, n3[k]), nbIntAt(roots, n3[k]), nbIntAt(dists, n3[k]), horizon).root))
-  ensures forall k: int :: ((0 <= k) ==> (k < |alive|) ==> (res.dists[k] == stepPoleCell(alive[k], bioIds[k], nbAliveAt(alive, n0[k]), nbIntAt(roots, n0[k]), nbIntAt(dists, n0[k]), nbAliveAt(alive, n1[k]), nbIntAt(roots, n1[k]), nbIntAt(dists, n1[k]), nbAliveAt(alive, n2[k]), nbIntAt(roots, n2[k]), nbIntAt(dists, n2[k]), nbAliveAt(alive, n3[k]), nbIntAt(roots, n3[k]), nbIntAt(dists, n3[k]), horizon).dist))
 {
+  PoleGridOut(
+    seq(|alive|, k requires 0 <= k < |alive| =>
+      stepPoleCell(
+        alive[k], bioIds[k],
+        nbAliveAt(alive, n0[k]), nbIntAt(roots, n0[k]), nbIntAt(dists, n0[k]),
+        nbAliveAt(alive, n1[k]), nbIntAt(roots, n1[k]), nbIntAt(dists, n1[k]),
+        nbAliveAt(alive, n2[k]), nbIntAt(roots, n2[k]), nbIntAt(dists, n2[k]),
+        nbAliveAt(alive, n3[k]), nbIntAt(roots, n3[k]), nbIntAt(dists, n3[k]),
+        horizon
+      ).root),
+    seq(|alive|, k requires 0 <= k < |alive| =>
+      stepPoleCell(
+        alive[k], bioIds[k],
+        nbAliveAt(alive, n0[k]), nbIntAt(roots, n0[k]), nbIntAt(dists, n0[k]),
+        nbAliveAt(alive, n1[k]), nbIntAt(roots, n1[k]), nbIntAt(dists, n1[k]),
+        nbAliveAt(alive, n2[k]), nbIntAt(roots, n2[k]), nbIntAt(dists, n2[k]),
+        nbAliveAt(alive, n3[k]), nbIntAt(roots, n3[k]), nbIntAt(dists, n3[k]),
+        horizon
+      ).dist)
+  )
+}
+
+function stepPoleGrid(alive: seq<bool>, bioIds: seq<int>, roots: seq<int>, dists: seq<int>, n0: seq<int>, n1: seq<int>, n2: seq<int>, n3: seq<int>, horizon: int): PoleGridOut
+  requires (|alive| == |bioIds|)
+  requires (|alive| == |roots|)
+  requires (|alive| == |dists|)
+  requires (|alive| == |n0|)
+  requires (|alive| == |n1|)
+  requires (|alive| == |n2|)
+  requires (|alive| == |n3|)
+  requires (horizon >= 1)
+  requires forall k: int :: ((0 <= k) ==> (k < |alive|) ==> ((-1 <= n0[k]) && (n0[k] < |alive|)))
+  requires forall k: int :: ((0 <= k) ==> (k < |alive|) ==> ((-1 <= n1[k]) && (n1[k] < |alive|)))
+  requires forall k: int :: ((0 <= k) ==> (k < |alive|) ==> ((-1 <= n2[k]) && (n2[k] < |alive|)))
+  requires forall k: int :: ((0 <= k) ==> (k < |alive|) ==> ((-1 <= n3[k]) && (n3[k] < |alive|)))
+{
+  stepPoleGrid_fun_spec(alive, bioIds, roots, dists, n0, n1, n2, n3, horizon)
+}
+by method {
   var len := |alive|;
   var nextRoots: seq<int> := [];
   var nextDists: seq<int> := [];
@@ -437,6 +1010,180 @@ method stepPoleGrid(alive: seq<bool>, bioIds: seq<int>, roots: seq<int>, dists: 
     i := (i + 1);
   }
   return PoleGridOut(nextRoots, nextDists);
+}
+
+lemma stepPoleGrid_ensures(alive: seq<bool>, bioIds: seq<int>, roots: seq<int>, dists: seq<int>, n0: seq<int>, n1: seq<int>, n2: seq<int>, n3: seq<int>, horizon: int)
+  requires (|alive| == |bioIds|)
+  requires (|alive| == |roots|)
+  requires (|alive| == |dists|)
+  requires (|alive| == |n0|)
+  requires (|alive| == |n1|)
+  requires (|alive| == |n2|)
+  requires (|alive| == |n3|)
+  requires (horizon >= 1)
+  requires forall k: int :: ((0 <= k) ==> (k < |alive|) ==> ((-1 <= n0[k]) && (n0[k] < |alive|)))
+  requires forall k: int :: ((0 <= k) ==> (k < |alive|) ==> ((-1 <= n1[k]) && (n1[k] < |alive|)))
+  requires forall k: int :: ((0 <= k) ==> (k < |alive|) ==> ((-1 <= n2[k]) && (n2[k] < |alive|)))
+  requires forall k: int :: ((0 <= k) ==> (k < |alive|) ==> ((-1 <= n3[k]) && (n3[k] < |alive|)))
+  ensures (|stepPoleGrid(alive, bioIds, roots, dists, n0, n1, n2, n3, horizon).roots| == |alive|)
+  ensures (|stepPoleGrid(alive, bioIds, roots, dists, n0, n1, n2, n3, horizon).dists| == |alive|)
+  ensures forall k: int :: ((0 <= k) ==> (k < |alive|) ==> ((0 <= stepPoleGrid(alive, bioIds, roots, dists, n0, n1, n2, n3, horizon).dists[k]) && (stepPoleGrid(alive, bioIds, roots, dists, n0, n1, n2, n3, horizon).dists[k] <= horizon)))
+  ensures forall k: int :: ((0 <= k) ==> (k < |alive|) ==> alive[k] ==> (stepPoleGrid(alive, bioIds, roots, dists, n0, n1, n2, n3, horizon).roots[k] >= bioIds[k]))
+  ensures forall k: int :: ((0 <= k) ==> (k < |alive|) ==> alive[k] ==> ((stepPoleGrid(alive, bioIds, roots, dists, n0, n1, n2, n3, horizon).dists[k] == 0) <==> (stepPoleGrid(alive, bioIds, roots, dists, n0, n1, n2, n3, horizon).roots[k] == bioIds[k])))
+  ensures forall k: int :: ((0 <= k) ==> (k < |alive|) ==> (stepPoleGrid(alive, bioIds, roots, dists, n0, n1, n2, n3, horizon).roots[k] == stepPoleCell(alive[k], bioIds[k], nbAliveAt(alive, n0[k]), nbIntAt(roots, n0[k]), nbIntAt(dists, n0[k]), nbAliveAt(alive, n1[k]), nbIntAt(roots, n1[k]), nbIntAt(dists, n1[k]), nbAliveAt(alive, n2[k]), nbIntAt(roots, n2[k]), nbIntAt(dists, n2[k]), nbAliveAt(alive, n3[k]), nbIntAt(roots, n3[k]), nbIntAt(dists, n3[k]), horizon).root))
+  ensures forall k: int :: ((0 <= k) ==> (k < |alive|) ==> (stepPoleGrid(alive, bioIds, roots, dists, n0, n1, n2, n3, horizon).dists[k] == stepPoleCell(alive[k], bioIds[k], nbAliveAt(alive, n0[k]), nbIntAt(roots, n0[k]), nbIntAt(dists, n0[k]), nbAliveAt(alive, n1[k]), nbIntAt(roots, n1[k]), nbIntAt(dists, n1[k]), nbAliveAt(alive, n2[k]), nbIntAt(roots, n2[k]), nbIntAt(dists, n2[k]), nbAliveAt(alive, n3[k]), nbIntAt(roots, n3[k]), nbIntAt(dists, n3[k]), horizon).dist))
+{
+  forall k | 0 <= k < |alive|
+    ensures 0 <= stepPoleGrid(alive, bioIds, roots, dists, n0, n1, n2, n3, horizon).dists[k] <= horizon
+    ensures alive[k] ==> stepPoleGrid(alive, bioIds, roots, dists, n0, n1, n2, n3, horizon).roots[k] >= bioIds[k]
+    ensures alive[k] ==> (stepPoleGrid(alive, bioIds, roots, dists, n0, n1, n2, n3, horizon).dists[k] == 0 <==> stepPoleGrid(alive, bioIds, roots, dists, n0, n1, n2, n3, horizon).roots[k] == bioIds[k])
+  {
+    stepPoleCell_ensures(
+      alive[k], bioIds[k],
+      nbAliveAt(alive, n0[k]), nbIntAt(roots, n0[k]), nbIntAt(dists, n0[k]),
+      nbAliveAt(alive, n1[k]), nbIntAt(roots, n1[k]), nbIntAt(dists, n1[k]),
+      nbAliveAt(alive, n2[k]), nbIntAt(roots, n2[k]), nbIntAt(dists, n2[k]),
+      nbAliveAt(alive, n3[k]), nbIntAt(roots, n3[k]), nbIntAt(dists, n3[k]),
+      horizon);
+  }
+}
+
+function stepSignalGrid_fun_spec(alive: seq<bool>, organs: seq<int>, chanId: int, op: int, constVal: int, inputVal: int, in1Vals: seq<int>, in2Vals: seq<int>, vals: seq<int>, hops: seq<int>, n0: seq<int>, n1: seq<int>, n2: seq<int>, n3: seq<int>, horizon: int): SignalGridOut
+  requires (|alive| == |organs|)
+  requires (|alive| == |in1Vals|)
+  requires (|alive| == |in2Vals|)
+  requires (|alive| == |vals|)
+  requires (|alive| == |hops|)
+  requires (|alive| == |n0|)
+  requires (|alive| == |n1|)
+  requires (|alive| == |n2|)
+  requires (|alive| == |n3|)
+  requires (horizon >= 1)
+  requires forall k: int :: ((0 <= k) ==> (k < |alive|) ==> ((-1 <= n0[k]) && (n0[k] < |alive|)))
+  requires forall k: int :: ((0 <= k) ==> (k < |alive|) ==> ((-1 <= n1[k]) && (n1[k] < |alive|)))
+  requires forall k: int :: ((0 <= k) ==> (k < |alive|) ==> ((-1 <= n2[k]) && (n2[k] < |alive|)))
+  requires forall k: int :: ((0 <= k) ==> (k < |alive|) ==> ((-1 <= n3[k]) && (n3[k] < |alive|)))
+{
+  SignalGridOut(
+    seq(|alive|, k requires 0 <= k < |alive| =>
+      stepSignalCell(
+        alive[k], organs[k] == chanId,
+        evalOp(op, in1Vals[k], in2Vals[k], constVal, inputVal),
+        nbAliveAt(alive, n0[k]), nbIntAt(vals, n0[k]), nbIntAt(hops, n0[k]),
+        nbAliveAt(alive, n1[k]), nbIntAt(vals, n1[k]), nbIntAt(hops, n1[k]),
+        nbAliveAt(alive, n2[k]), nbIntAt(vals, n2[k]), nbIntAt(hops, n2[k]),
+        nbAliveAt(alive, n3[k]), nbIntAt(vals, n3[k]), nbIntAt(hops, n3[k]),
+        horizon
+      ).val),
+    seq(|alive|, k requires 0 <= k < |alive| =>
+      stepSignalCell(
+        alive[k], organs[k] == chanId,
+        evalOp(op, in1Vals[k], in2Vals[k], constVal, inputVal),
+        nbAliveAt(alive, n0[k]), nbIntAt(vals, n0[k]), nbIntAt(hops, n0[k]),
+        nbAliveAt(alive, n1[k]), nbIntAt(vals, n1[k]), nbIntAt(hops, n1[k]),
+        nbAliveAt(alive, n2[k]), nbIntAt(vals, n2[k]), nbIntAt(hops, n2[k]),
+        nbAliveAt(alive, n3[k]), nbIntAt(vals, n3[k]), nbIntAt(hops, n3[k]),
+        horizon
+      ).hop)
+  )
+}
+
+function stepSignalGrid(alive: seq<bool>, organs: seq<int>, chanId: int, op: int, constVal: int, inputVal: int, in1Vals: seq<int>, in2Vals: seq<int>, vals: seq<int>, hops: seq<int>, n0: seq<int>, n1: seq<int>, n2: seq<int>, n3: seq<int>, horizon: int): SignalGridOut
+  requires (|alive| == |organs|)
+  requires (|alive| == |in1Vals|)
+  requires (|alive| == |in2Vals|)
+  requires (|alive| == |vals|)
+  requires (|alive| == |hops|)
+  requires (|alive| == |n0|)
+  requires (|alive| == |n1|)
+  requires (|alive| == |n2|)
+  requires (|alive| == |n3|)
+  requires (horizon >= 1)
+  requires forall k: int :: ((0 <= k) ==> (k < |alive|) ==> ((-1 <= n0[k]) && (n0[k] < |alive|)))
+  requires forall k: int :: ((0 <= k) ==> (k < |alive|) ==> ((-1 <= n1[k]) && (n1[k] < |alive|)))
+  requires forall k: int :: ((0 <= k) ==> (k < |alive|) ==> ((-1 <= n2[k]) && (n2[k] < |alive|)))
+  requires forall k: int :: ((0 <= k) ==> (k < |alive|) ==> ((-1 <= n3[k]) && (n3[k] < |alive|)))
+{
+  stepSignalGrid_fun_spec(alive, organs, chanId, op, constVal, inputVal, in1Vals, in2Vals, vals, hops, n0, n1, n2, n3, horizon)
+}
+by method {
+  var len := |alive|;
+  var nextVals: seq<int> := [];
+  var nextHops: seq<int> := [];
+  var i := 0;
+  while (i < len)
+    invariant (0 <= i)
+    invariant (i <= len)
+    invariant (|nextVals| == i)
+    invariant (|nextHops| == i)
+    invariant forall k: int :: ((0 <= k) ==> (k < i) ==> ((0 <= nextHops[k]) && (nextHops[k] <= horizon)))
+    invariant forall k: int :: ((0 <= k) ==> (k < i) ==> alive[k] ==> ((nextHops[k] == 0) <==> (organs[k] == chanId)))
+    invariant forall k: int :: ((0 <= k) ==> (k < i) ==> alive[k] ==> (organs[k] == chanId) ==> (nextVals[k] == evalOp(op, in1Vals[k], in2Vals[k], constVal, inputVal)))
+    invariant forall k: int :: ((0 <= k) ==> (k < i) ==> (nextVals[k] == stepSignalCell(alive[k], (organs[k] == chanId), evalOp(op, in1Vals[k], in2Vals[k], constVal, inputVal), nbAliveAt(alive, n0[k]), nbIntAt(vals, n0[k]), nbIntAt(hops, n0[k]), nbAliveAt(alive, n1[k]), nbIntAt(vals, n1[k]), nbIntAt(hops, n1[k]), nbAliveAt(alive, n2[k]), nbIntAt(vals, n2[k]), nbIntAt(hops, n2[k]), nbAliveAt(alive, n3[k]), nbIntAt(vals, n3[k]), nbIntAt(hops, n3[k]), horizon).val))
+    invariant forall k: int :: ((0 <= k) ==> (k < i) ==> (nextHops[k] == stepSignalCell(alive[k], (organs[k] == chanId), evalOp(op, in1Vals[k], in2Vals[k], constVal, inputVal), nbAliveAt(alive, n0[k]), nbIntAt(vals, n0[k]), nbIntAt(hops, n0[k]), nbAliveAt(alive, n1[k]), nbIntAt(vals, n1[k]), nbIntAt(hops, n1[k]), nbAliveAt(alive, n2[k]), nbIntAt(vals, n2[k]), nbIntAt(hops, n2[k]), nbAliveAt(alive, n3[k]), nbIntAt(vals, n3[k]), nbIntAt(hops, n3[k]), horizon).hop))
+    decreases (len - i)
+  {
+    var isSrc := (organs[i] == chanId);
+    var i_t13 := evalOp(op, in1Vals[i], in2Vals[i], constVal, inputVal);
+    var srcVal := i_t13;
+    var i_t15 := nbAliveAt(alive, n0[i]);
+    var i_t16 := nbIntAt(vals, n0[i]);
+    var i_t17 := nbIntAt(hops, n0[i]);
+    var i_t18 := nbAliveAt(alive, n1[i]);
+    var i_t19 := nbIntAt(vals, n1[i]);
+    var i_t20 := nbIntAt(hops, n1[i]);
+    var i_t21 := nbAliveAt(alive, n2[i]);
+    var i_t22 := nbIntAt(vals, n2[i]);
+    var i_t23 := nbIntAt(hops, n2[i]);
+    var i_t24 := nbAliveAt(alive, n3[i]);
+    var i_t25 := nbIntAt(vals, n3[i]);
+    var i_t26 := nbIntAt(hops, n3[i]);
+    var i_t14 := stepSignalCell(alive[i], isSrc, srcVal, i_t15, i_t16, i_t17, i_t18, i_t19, i_t20, i_t21, i_t22, i_t23, i_t24, i_t25, i_t26, horizon);
+    var out := i_t14;
+    nextVals := (nextVals + [out.val]);
+    nextHops := (nextHops + [out.hop]);
+    i := (i + 1);
+  }
+  return SignalGridOut(nextVals, nextHops);
+}
+
+lemma stepSignalGrid_ensures(alive: seq<bool>, organs: seq<int>, chanId: int, op: int, constVal: int, inputVal: int, in1Vals: seq<int>, in2Vals: seq<int>, vals: seq<int>, hops: seq<int>, n0: seq<int>, n1: seq<int>, n2: seq<int>, n3: seq<int>, horizon: int)
+  requires (|alive| == |organs|)
+  requires (|alive| == |in1Vals|)
+  requires (|alive| == |in2Vals|)
+  requires (|alive| == |vals|)
+  requires (|alive| == |hops|)
+  requires (|alive| == |n0|)
+  requires (|alive| == |n1|)
+  requires (|alive| == |n2|)
+  requires (|alive| == |n3|)
+  requires (horizon >= 1)
+  requires forall k: int :: ((0 <= k) ==> (k < |alive|) ==> ((-1 <= n0[k]) && (n0[k] < |alive|)))
+  requires forall k: int :: ((0 <= k) ==> (k < |alive|) ==> ((-1 <= n1[k]) && (n1[k] < |alive|)))
+  requires forall k: int :: ((0 <= k) ==> (k < |alive|) ==> ((-1 <= n2[k]) && (n2[k] < |alive|)))
+  requires forall k: int :: ((0 <= k) ==> (k < |alive|) ==> ((-1 <= n3[k]) && (n3[k] < |alive|)))
+  ensures (|stepSignalGrid(alive, organs, chanId, op, constVal, inputVal, in1Vals, in2Vals, vals, hops, n0, n1, n2, n3, horizon).vals| == |alive|)
+  ensures (|stepSignalGrid(alive, organs, chanId, op, constVal, inputVal, in1Vals, in2Vals, vals, hops, n0, n1, n2, n3, horizon).hops| == |alive|)
+  ensures forall k: int :: ((0 <= k) ==> (k < |alive|) ==> ((0 <= stepSignalGrid(alive, organs, chanId, op, constVal, inputVal, in1Vals, in2Vals, vals, hops, n0, n1, n2, n3, horizon).hops[k]) && (stepSignalGrid(alive, organs, chanId, op, constVal, inputVal, in1Vals, in2Vals, vals, hops, n0, n1, n2, n3, horizon).hops[k] <= horizon)))
+  ensures forall k: int :: ((0 <= k) ==> (k < |alive|) ==> alive[k] ==> ((stepSignalGrid(alive, organs, chanId, op, constVal, inputVal, in1Vals, in2Vals, vals, hops, n0, n1, n2, n3, horizon).hops[k] == 0) <==> (organs[k] == chanId)))
+  ensures forall k: int :: ((0 <= k) ==> (k < |alive|) ==> alive[k] ==> (organs[k] == chanId) ==> (stepSignalGrid(alive, organs, chanId, op, constVal, inputVal, in1Vals, in2Vals, vals, hops, n0, n1, n2, n3, horizon).vals[k] == evalOp(op, in1Vals[k], in2Vals[k], constVal, inputVal)))
+  ensures forall k: int :: ((0 <= k) ==> (k < |alive|) ==> (stepSignalGrid(alive, organs, chanId, op, constVal, inputVal, in1Vals, in2Vals, vals, hops, n0, n1, n2, n3, horizon).vals[k] == stepSignalCell(alive[k], (organs[k] == chanId), evalOp(op, in1Vals[k], in2Vals[k], constVal, inputVal), nbAliveAt(alive, n0[k]), nbIntAt(vals, n0[k]), nbIntAt(hops, n0[k]), nbAliveAt(alive, n1[k]), nbIntAt(vals, n1[k]), nbIntAt(hops, n1[k]), nbAliveAt(alive, n2[k]), nbIntAt(vals, n2[k]), nbIntAt(hops, n2[k]), nbAliveAt(alive, n3[k]), nbIntAt(vals, n3[k]), nbIntAt(hops, n3[k]), horizon).val))
+  ensures forall k: int :: ((0 <= k) ==> (k < |alive|) ==> (stepSignalGrid(alive, organs, chanId, op, constVal, inputVal, in1Vals, in2Vals, vals, hops, n0, n1, n2, n3, horizon).hops[k] == stepSignalCell(alive[k], (organs[k] == chanId), evalOp(op, in1Vals[k], in2Vals[k], constVal, inputVal), nbAliveAt(alive, n0[k]), nbIntAt(vals, n0[k]), nbIntAt(hops, n0[k]), nbAliveAt(alive, n1[k]), nbIntAt(vals, n1[k]), nbIntAt(hops, n1[k]), nbAliveAt(alive, n2[k]), nbIntAt(vals, n2[k]), nbIntAt(hops, n2[k]), nbAliveAt(alive, n3[k]), nbIntAt(vals, n3[k]), nbIntAt(hops, n3[k]), horizon).hop))
+{
+  forall k | 0 <= k < |alive|
+    ensures 0 <= stepSignalGrid(alive, organs, chanId, op, constVal, inputVal, in1Vals, in2Vals, vals, hops, n0, n1, n2, n3, horizon).hops[k] <= horizon
+    ensures alive[k] ==> (stepSignalGrid(alive, organs, chanId, op, constVal, inputVal, in1Vals, in2Vals, vals, hops, n0, n1, n2, n3, horizon).hops[k] == 0 <==> organs[k] == chanId)
+    ensures alive[k] && organs[k] == chanId ==> stepSignalGrid(alive, organs, chanId, op, constVal, inputVal, in1Vals, in2Vals, vals, hops, n0, n1, n2, n3, horizon).vals[k] == evalOp(op, in1Vals[k], in2Vals[k], constVal, inputVal)
+  {
+    stepSignalCell_ensures(
+      alive[k], organs[k] == chanId,
+      evalOp(op, in1Vals[k], in2Vals[k], constVal, inputVal),
+      nbAliveAt(alive, n0[k]), nbIntAt(vals, n0[k]), nbIntAt(hops, n0[k]),
+      nbAliveAt(alive, n1[k]), nbIntAt(vals, n1[k]), nbIntAt(hops, n1[k]),
+      nbAliveAt(alive, n2[k]), nbIntAt(vals, n2[k]), nbIntAt(hops, n2[k]),
+      nbAliveAt(alive, n3[k]), nbIntAt(vals, n3[k]), nbIntAt(hops, n3[k]),
+      horizon);
+  }
 }
 
 method classifyOrganCell(u: int, v: int, uMin: seq<int>, uMax: seq<int>, vMin: seq<int>, vMax: seq<int>) returns (res: int)
@@ -509,11 +1256,11 @@ method evalDAG(ops: seq<int>, in1: seq<int>, in2: seq<int>, consts: seq<int>, in
   {
     ghost var prevVals := vals;
     if (ops[i] <= 1) {
-      var i_t13 := evalOp(ops[i], 0, 0, consts[i], inputs[i]);
-      vals := (vals + [i_t13]);
+      var i_t27 := evalOp(ops[i], 0, 0, consts[i], inputs[i]);
+      vals := (vals + [i_t27]);
     } else {
-      var i_t14 := evalOp(ops[i], vals[in1[i]], vals[in2[i]], consts[i], inputs[i]);
-      vals := (vals + [i_t14]);
+      var i_t28 := evalOp(ops[i], vals[in1[i]], vals[in2[i]], consts[i], inputs[i]);
+      vals := (vals + [i_t28]);
     }
     forall k: int | 0 <= k < i + 1
       ensures ops[k] <= 1 ==> vals[k] == evalOp(ops[k], 0, 0, consts[k], inputs[k])
@@ -537,286 +1284,9 @@ method evalDAG(ops: seq<int>, in1: seq<int>, in2: seq<int>, consts: seq<int>, in
   return vals;
 }
 
-method stepSignalGrid(alive: seq<bool>, organs: seq<int>, chanId: int, op: int, constVal: int, inputVal: int, in1Vals: seq<int>, in2Vals: seq<int>, vals: seq<int>, hops: seq<int>, n0: seq<int>, n1: seq<int>, n2: seq<int>, n3: seq<int>, horizon: int) returns (res: SignalGridOut)
-  requires (|alive| == |organs|)
-  requires (|alive| == |in1Vals|)
-  requires (|alive| == |in2Vals|)
-  requires (|alive| == |vals|)
-  requires (|alive| == |hops|)
-  requires (|alive| == |n0|)
-  requires (|alive| == |n1|)
-  requires (|alive| == |n2|)
-  requires (|alive| == |n3|)
-  requires (horizon >= 1)
-  requires forall k: int :: ((0 <= k) ==> (k < |alive|) ==> ((-1 <= n0[k]) && (n0[k] < |alive|)))
-  requires forall k: int :: ((0 <= k) ==> (k < |alive|) ==> ((-1 <= n1[k]) && (n1[k] < |alive|)))
-  requires forall k: int :: ((0 <= k) ==> (k < |alive|) ==> ((-1 <= n2[k]) && (n2[k] < |alive|)))
-  requires forall k: int :: ((0 <= k) ==> (k < |alive|) ==> ((-1 <= n3[k]) && (n3[k] < |alive|)))
-  ensures (|res.vals| == |alive|)
-  ensures (|res.hops| == |alive|)
-  ensures forall k: int :: ((0 <= k) ==> (k < |alive|) ==> ((0 <= res.hops[k]) && (res.hops[k] <= horizon)))
-  ensures forall k: int :: ((0 <= k) ==> (k < |alive|) ==> alive[k] ==> ((res.hops[k] == 0) <==> (organs[k] == chanId)))
-  ensures forall k: int :: ((0 <= k) ==> (k < |alive|) ==> alive[k] ==> (organs[k] == chanId) ==> (res.vals[k] == evalOp(op, in1Vals[k], in2Vals[k], constVal, inputVal)))
-  ensures forall k: int :: ((0 <= k) ==> (k < |alive|) ==> (res.vals[k] == stepSignalCell(alive[k], (organs[k] == chanId), evalOp(op, in1Vals[k], in2Vals[k], constVal, inputVal), nbAliveAt(alive, n0[k]), nbIntAt(vals, n0[k]), nbIntAt(hops, n0[k]), nbAliveAt(alive, n1[k]), nbIntAt(vals, n1[k]), nbIntAt(hops, n1[k]), nbAliveAt(alive, n2[k]), nbIntAt(vals, n2[k]), nbIntAt(hops, n2[k]), nbAliveAt(alive, n3[k]), nbIntAt(vals, n3[k]), nbIntAt(hops, n3[k]), horizon).val))
-  ensures forall k: int :: ((0 <= k) ==> (k < |alive|) ==> (res.hops[k] == stepSignalCell(alive[k], (organs[k] == chanId), evalOp(op, in1Vals[k], in2Vals[k], constVal, inputVal), nbAliveAt(alive, n0[k]), nbIntAt(vals, n0[k]), nbIntAt(hops, n0[k]), nbAliveAt(alive, n1[k]), nbIntAt(vals, n1[k]), nbIntAt(hops, n1[k]), nbAliveAt(alive, n2[k]), nbIntAt(vals, n2[k]), nbIntAt(hops, n2[k]), nbAliveAt(alive, n3[k]), nbIntAt(vals, n3[k]), nbIntAt(hops, n3[k]), horizon).hop))
-{
-  var len := |alive|;
-  var nextVals: seq<int> := [];
-  var nextHops: seq<int> := [];
-  var i := 0;
-  while (i < len)
-    invariant (0 <= i)
-    invariant (i <= len)
-    invariant (|nextVals| == i)
-    invariant (|nextHops| == i)
-    invariant forall k: int :: ((0 <= k) ==> (k < i) ==> ((0 <= nextHops[k]) && (nextHops[k] <= horizon)))
-    invariant forall k: int :: ((0 <= k) ==> (k < i) ==> alive[k] ==> ((nextHops[k] == 0) <==> (organs[k] == chanId)))
-    invariant forall k: int :: ((0 <= k) ==> (k < i) ==> alive[k] ==> (organs[k] == chanId) ==> (nextVals[k] == evalOp(op, in1Vals[k], in2Vals[k], constVal, inputVal)))
-    invariant forall k: int :: ((0 <= k) ==> (k < i) ==> (nextVals[k] == stepSignalCell(alive[k], (organs[k] == chanId), evalOp(op, in1Vals[k], in2Vals[k], constVal, inputVal), nbAliveAt(alive, n0[k]), nbIntAt(vals, n0[k]), nbIntAt(hops, n0[k]), nbAliveAt(alive, n1[k]), nbIntAt(vals, n1[k]), nbIntAt(hops, n1[k]), nbAliveAt(alive, n2[k]), nbIntAt(vals, n2[k]), nbIntAt(hops, n2[k]), nbAliveAt(alive, n3[k]), nbIntAt(vals, n3[k]), nbIntAt(hops, n3[k]), horizon).val))
-    invariant forall k: int :: ((0 <= k) ==> (k < i) ==> (nextHops[k] == stepSignalCell(alive[k], (organs[k] == chanId), evalOp(op, in1Vals[k], in2Vals[k], constVal, inputVal), nbAliveAt(alive, n0[k]), nbIntAt(vals, n0[k]), nbIntAt(hops, n0[k]), nbAliveAt(alive, n1[k]), nbIntAt(vals, n1[k]), nbIntAt(hops, n1[k]), nbAliveAt(alive, n2[k]), nbIntAt(vals, n2[k]), nbIntAt(hops, n2[k]), nbAliveAt(alive, n3[k]), nbIntAt(vals, n3[k]), nbIntAt(hops, n3[k]), horizon).hop))
-    decreases (len - i)
-  {
-    var isSrc := (organs[i] == chanId);
-    var i_t15 := evalOp(op, in1Vals[i], in2Vals[i], constVal, inputVal);
-    var srcVal := i_t15;
-    var i_t17 := nbAliveAt(alive, n0[i]);
-    var i_t18 := nbIntAt(vals, n0[i]);
-    var i_t19 := nbIntAt(hops, n0[i]);
-    var i_t20 := nbAliveAt(alive, n1[i]);
-    var i_t21 := nbIntAt(vals, n1[i]);
-    var i_t22 := nbIntAt(hops, n1[i]);
-    var i_t23 := nbAliveAt(alive, n2[i]);
-    var i_t24 := nbIntAt(vals, n2[i]);
-    var i_t25 := nbIntAt(hops, n2[i]);
-    var i_t26 := nbAliveAt(alive, n3[i]);
-    var i_t27 := nbIntAt(vals, n3[i]);
-    var i_t28 := nbIntAt(hops, n3[i]);
-    var i_t16 := stepSignalCell(alive[i], isSrc, srcVal, i_t17, i_t18, i_t19, i_t20, i_t21, i_t22, i_t23, i_t24, i_t25, i_t26, i_t27, i_t28, horizon);
-    var out := i_t16;
-    nextVals := (nextVals + [out.val]);
-    nextHops := (nextHops + [out.hop]);
-    i := (i + 1);
-  }
-  return SignalGridOut(nextVals, nextHops);
-}
-
-
 // ═══════════════════════════════════════════════════════════════════════════
-// ADDITIONS-ONLY FORMAL SELF-STABILIZATION THEOREMS (Verified in Dafny)
-//
-// Proves end-to-end global self-stabilization from ARBITRARY corrupted states
-// and under ARBITRARY surgical wounds / Planarian bisections — with zero
-// `assume`s and zero axioms.
+// ADDITIONS-ONLY INDUCTIVE HELPER LEMMAS (discharging the TS theorem targets)
 // ═══════════════════════════════════════════════════════════════════════════
-
-predicate ValidTopology(alive: seq<bool>, n0: seq<int>, n1: seq<int>, n2: seq<int>, n3: seq<int>)
-{
-  |alive| == |n0| && |alive| == |n1| && |alive| == |n2| && |alive| == |n3| &&
-  (forall k :: 0 <= k < |alive| ==> -1 <= n0[k] < |alive|) &&
-  (forall k :: 0 <= k < |alive| ==> -1 <= n1[k] < |alive|) &&
-  (forall k :: 0 <= k < |alive| ==> -1 <= n2[k] < |alive|) &&
-  (forall k :: 0 <= k < |alive| ==> -1 <= n3[k] < |alive|)
-}
-
-predicate IsNeighbor(k: int, nb: int, n0: seq<int>, n1: seq<int>, n2: seq<int>, n3: seq<int>)
-  requires |n0| == |n1| == |n2| == |n3|
-  requires 0 <= k < |n0|
-{
-  nb >= 0 && (nb == n0[k] || nb == n1[k] || nb == n2[k] || nb == n3[k])
-}
-
-/**
- * A tissue fragment `comp` (e.g. one half after Planarian bisection) is closed
- * under live adjacency: no live cell in `comp` has a live neighbor outside `comp`.
- */
-predicate ComponentClosed(
-  alive: seq<bool>,
-  comp: seq<bool>,
-  n0: seq<int>, n1: seq<int>, n2: seq<int>, n3: seq<int>
-)
-  requires ValidTopology(alive, n0, n1, n2, n3)
-{
-  |comp| == |alive| &&
-  forall k :: 0 <= k < |alive| && alive[k] && comp[k] ==>
-    (nbAliveAt(alive, n0[k]) ==> comp[n0[k]]) &&
-    (nbAliveAt(alive, n1[k]) ==> comp[n1[k]]) &&
-    (nbAliveAt(alive, n2[k]) ==> comp[n2[k]]) &&
-    (nbAliveAt(alive, n3[k]) ==> comp[n3[k]])
-}
-
-// ── Pure Synchronous Pole Transition & Multi-Step Iteration ─────────────────
-
-function PoleRound(
-  alive: seq<bool>,
-  bioIds: seq<int>,
-  st: PoleGridOut,
-  n0: seq<int>, n1: seq<int>, n2: seq<int>, n3: seq<int>,
-  horizon: int
-): PoleGridOut
-  requires ValidTopology(alive, n0, n1, n2, n3)
-  requires |bioIds| == |alive| && |st.roots| == |alive| && |st.dists| == |alive|
-  requires horizon >= 1
-  ensures |PoleRound(alive, bioIds, st, n0, n1, n2, n3, horizon).roots| == |alive|
-  ensures |PoleRound(alive, bioIds, st, n0, n1, n2, n3, horizon).dists| == |alive|
-{
-  PoleGridOut(
-    seq(|alive|, k requires 0 <= k < |alive| =>
-      stepPoleCell(
-        alive[k], bioIds[k],
-        nbAliveAt(alive, n0[k]), nbIntAt(st.roots, n0[k]), nbIntAt(st.dists, n0[k]),
-        nbAliveAt(alive, n1[k]), nbIntAt(st.roots, n1[k]), nbIntAt(st.dists, n1[k]),
-        nbAliveAt(alive, n2[k]), nbIntAt(st.roots, n2[k]), nbIntAt(st.dists, n2[k]),
-        nbAliveAt(alive, n3[k]), nbIntAt(st.roots, n3[k]), nbIntAt(st.dists, n3[k]),
-        horizon
-      ).root),
-    seq(|alive|, k requires 0 <= k < |alive| =>
-      stepPoleCell(
-        alive[k], bioIds[k],
-        nbAliveAt(alive, n0[k]), nbIntAt(st.roots, n0[k]), nbIntAt(st.dists, n0[k]),
-        nbAliveAt(alive, n1[k]), nbIntAt(st.roots, n1[k]), nbIntAt(st.dists, n1[k]),
-        nbAliveAt(alive, n2[k]), nbIntAt(st.roots, n2[k]), nbIntAt(st.dists, n2[k]),
-        nbAliveAt(alive, n3[k]), nbIntAt(st.roots, n3[k]), nbIntAt(st.dists, n3[k]),
-        horizon
-      ).dist)
-  )
-}
-
-function PoleSteps(
-  t: nat,
-  alive: seq<bool>,
-  bioIds: seq<int>,
-  st0: PoleGridOut,
-  n0: seq<int>, n1: seq<int>, n2: seq<int>, n3: seq<int>,
-  horizon: int
-): PoleGridOut
-  requires ValidTopology(alive, n0, n1, n2, n3)
-  requires |bioIds| == |alive| && |st0.roots| == |alive| && |st0.dists| == |alive|
-  requires horizon >= 1
-  ensures |PoleSteps(t, alive, bioIds, st0, n0, n1, n2, n3, horizon).roots| == |alive|
-  ensures |PoleSteps(t, alive, bioIds, st0, n0, n1, n2, n3, horizon).dists| == |alive|
-  decreases t
-{
-  if t == 0 then st0
-  else PoleRound(alive, bioIds, PoleSteps(t - 1, alive, bioIds, st0, n0, n1, n2, n3, horizon), n0, n1, n2, n3, horizon)
-}
-
-/** Exact equivalence between the executable TS method `stepPoleGrid` and `PoleRound`. */
-lemma StepPoleGridMatchesRound(
-  alive: seq<bool>, bioIds: seq<int>, st: PoleGridOut,
-  n0: seq<int>, n1: seq<int>, n2: seq<int>, n3: seq<int>,
-  horizon: int, res: PoleGridOut
-)
-  requires ValidTopology(alive, n0, n1, n2, n3)
-  requires |bioIds| == |alive| && |st.roots| == |alive| && |st.dists| == |alive|
-  requires horizon >= 1
-  requires |res.roots| == |alive| && |res.dists| == |alive|
-  requires forall k :: 0 <= k < |alive| ==>
-    res.roots[k] == stepPoleCell(
-      alive[k], bioIds[k],
-      nbAliveAt(alive, n0[k]), nbIntAt(st.roots, n0[k]), nbIntAt(st.dists, n0[k]),
-      nbAliveAt(alive, n1[k]), nbIntAt(st.roots, n1[k]), nbIntAt(st.dists, n1[k]),
-      nbAliveAt(alive, n2[k]), nbIntAt(st.roots, n2[k]), nbIntAt(st.dists, n2[k]),
-      nbAliveAt(alive, n3[k]), nbIntAt(st.roots, n3[k]), nbIntAt(st.dists, n3[k]),
-      horizon).root &&
-    res.dists[k] == stepPoleCell(
-      alive[k], bioIds[k],
-      nbAliveAt(alive, n0[k]), nbIntAt(st.roots, n0[k]), nbIntAt(st.dists, n0[k]),
-      nbAliveAt(alive, n1[k]), nbIntAt(st.roots, n1[k]), nbIntAt(st.dists, n1[k]),
-      nbAliveAt(alive, n2[k]), nbIntAt(st.roots, n2[k]), nbIntAt(st.dists, n2[k]),
-      nbAliveAt(alive, n3[k]), nbIntAt(st.roots, n3[k]), nbIntAt(st.dists, n3[k]),
-      horizon).dist
-  ensures res == PoleRound(alive, bioIds, st, n0, n1, n2, n3, horizon)
-{
-}
-
-// ── THEOREM 1: Ghost-Root Lyapunov Monotonicity & Finite-Time Eradication ───
-
-/** R is a Ghost Root in `comp` iff no live cell in `comp` owns bioId == R. */
-predicate IsGhostRoot(R: int, alive: seq<bool>, bioIds: seq<int>, comp: seq<bool>)
-  requires |alive| == |bioIds| == |comp|
-{
-  forall k :: 0 <= k < |alive| && alive[k] && comp[k] ==> bioIds[k] != R
-}
-
-/** Lyapunov invariant: every live cell in `comp` claiming ghost root R has dist >= minD. */
-predicate GhostAtLeast(R: int, minD: int, alive: seq<bool>, comp: seq<bool>, st: PoleGridOut)
-  requires |alive| == |comp| == |st.roots| == |st.dists|
-{
-  forall k :: 0 <= k < |alive| && alive[k] && comp[k] && st.roots[k] == R ==> st.dists[k] >= minD
-}
-
-/** No live cell in `comp` carries ghost root R anywhere. */
-predicate GhostEradicated(R: int, alive: seq<bool>, comp: seq<bool>, st: PoleGridOut)
-  requires |alive| == |comp| == |st.roots| == |st.dists|
-{
-  forall k :: 0 <= k < |alive| && alive[k] && comp[k] ==> st.roots[k] != R
-}
-
-/**
- * Even from ARBITRARY Byzantine corruption (including negative distances -999!),
- * after 1 synchronous tick every ghost root has dist >= 1.
- */
-lemma GhostBaseStep(
-  R: int,
-  alive: seq<bool>, bioIds: seq<int>, comp: seq<bool>, st: PoleGridOut,
-  n0: seq<int>, n1: seq<int>, n2: seq<int>, n3: seq<int>,
-  horizon: int
-)
-  requires ValidTopology(alive, n0, n1, n2, n3)
-  requires ComponentClosed(alive, comp, n0, n1, n2, n3)
-  requires |bioIds| == |alive| && |st.roots| == |alive| && |st.dists| == |alive|
-  requires horizon >= 1
-  requires IsGhostRoot(R, alive, bioIds, comp)
-  ensures GhostAtLeast(R, 1, alive, comp, PoleRound(alive, bioIds, st, n0, n1, n2, n3, horizon))
-{
-  var nxt := PoleRound(alive, bioIds, st, n0, n1, n2, n3, horizon);
-  forall k | 0 <= k < |alive| && alive[k] && comp[k] && nxt.roots[k] == R
-    ensures nxt.dists[k] >= 1
-  {
-    stepPoleCell_ensures(
-      alive[k], bioIds[k],
-      nbAliveAt(alive, n0[k]), nbIntAt(st.roots, n0[k]), nbIntAt(st.dists, n0[k]),
-      nbAliveAt(alive, n1[k]), nbIntAt(st.roots, n1[k]), nbIntAt(st.dists, n1[k]),
-      nbAliveAt(alive, n2[k]), nbIntAt(st.roots, n2[k]), nbIntAt(st.dists, n2[k]),
-      nbAliveAt(alive, n3[k]), nbIntAt(st.roots, n3[k]), nbIntAt(st.dists, n3[k]),
-      horizon);
-  }
-}
-
-/**
- * Strict Lyapunov Progress: one synchronous step increases the minimum distance
- * of every ghost root R across `comp` by at least +1 (and annihilates it once >= horizon).
- */
-lemma GhostLyapunovStep(
-  R: int, minD: int,
-  alive: seq<bool>, bioIds: seq<int>, comp: seq<bool>, st: PoleGridOut,
-  n0: seq<int>, n1: seq<int>, n2: seq<int>, n3: seq<int>,
-  horizon: int
-)
-  requires ValidTopology(alive, n0, n1, n2, n3)
-  requires ComponentClosed(alive, comp, n0, n1, n2, n3)
-  requires |bioIds| == |alive| && |st.roots| == |alive| && |st.dists| == |alive|
-  requires horizon >= 1
-  requires minD >= 0
-  requires IsGhostRoot(R, alive, bioIds, comp)
-  requires GhostAtLeast(R, minD, alive, comp, st)
-  ensures GhostAtLeast(R, minD + 1, alive, comp, PoleRound(alive, bioIds, st, n0, n1, n2, n3, horizon))
-  ensures minD >= horizon ==> GhostEradicated(R, alive, comp, PoleRound(alive, bioIds, st, n0, n1, n2, n3, horizon))
-{
-  var nxt := PoleRound(alive, bioIds, st, n0, n1, n2, n3, horizon);
-  forall k | 0 <= k < |alive| && alive[k] && comp[k] && nxt.roots[k] == R
-    ensures nxt.dists[k] >= minD + 1
-    ensures minD < horizon
-  {
-    stepPoleCell_ensures(
-      alive[k], bioIds[k],
-      nbAliveAt(alive, n0[k]), nbIntAt(st.roots, n0[k]), nbIntAt(st.dists, n0[k]),
-      nbAliveAt(alive, n1[k]), nbIntAt(st.roots, n1[k]), nbIntAt(st.dists, n1[k]),
-      nbAliveAt(alive, n2[k]), nbIntAt(st.roots, n2[k]), nbIntAt(st.dists, n2[k]),
-      nbAliveAt(alive, n3[k]), nbIntAt(st.roots, n3[k]), nbIntAt(st.dists, n3[k]),
-      horizon);
-  }
-}
 
 lemma GhostLyapunovInduction(
   t: nat, R: int,
@@ -824,130 +1294,53 @@ lemma GhostLyapunovInduction(
   n0: seq<int>, n1: seq<int>, n2: seq<int>, n3: seq<int>,
   horizon: int
 )
-  requires ValidTopology(alive, n0, n1, n2, n3)
-  requires ComponentClosed(alive, comp, n0, n1, n2, n3)
+  requires validTopology(alive, n0, n1, n2, n3)
+  requires componentClosed(alive, comp, n0, n1, n2, n3)
   requires |bioIds| == |alive| && |st0.roots| == |alive| && |st0.dists| == |alive|
-  requires horizon >= 1
-  requires IsGhostRoot(R, alive, bioIds, comp)
-  requires t >= 1
-  ensures GhostAtLeast(R, t, alive, comp, PoleSteps(t, alive, bioIds, st0, n0, n1, n2, n3, horizon))
-  ensures t > horizon ==> GhostEradicated(R, alive, comp, PoleSteps(t, alive, bioIds, st0, n0, n1, n2, n3, horizon))
+  requires horizon >= 1 && isGhostRoot(R, alive, bioIds, comp) && t >= 1
+  ensures ghostAtLeast(R, t, alive, comp, poleSteps(t, alive, bioIds, st0, n0, n1, n2, n3, horizon))
+  ensures t > horizon ==> ghostEradicated(R, alive, comp, poleSteps(t, alive, bioIds, st0, n0, n1, n2, n3, horizon))
   decreases t
 {
-  if t == 1 {
-    GhostBaseStep(R, alive, bioIds, comp, st0, n0, n1, n2, n3, horizon);
-  } else {
+  var prev := poleSteps(t - 1, alive, bioIds, st0, n0, n1, n2, n3, horizon);
+  var nxt := poleSteps(t, alive, bioIds, st0, n0, n1, n2, n3, horizon);
+  if t > 1 {
     GhostLyapunovInduction(t - 1, R, alive, bioIds, comp, st0, n0, n1, n2, n3, horizon);
-    var prev := PoleSteps(t - 1, alive, bioIds, st0, n0, n1, n2, n3, horizon);
-    GhostLyapunovStep(R, t - 1, alive, bioIds, comp, prev, n0, n1, n2, n3, horizon);
   }
-}
-
-/**
- * MASTER THEOREM 1 (Universal Finite-Time Ghost Eradication):
- * Starting from ANY arbitrary corrupted state `st0` across ANY topology and
- * ANY severed component `comp`, after `horizon + 1` synchronous ticks,
- * EVERY ghost root R (every ID not belonging to a live cell in `comp`,
- * including severed Head IDs and injected Byzantine fake roots) is 100% eradicated!
- */
-lemma Theorem_GhostRootEradication(
-  alive: seq<bool>, bioIds: seq<int>, comp: seq<bool>, st0: PoleGridOut,
-  n0: seq<int>, n1: seq<int>, n2: seq<int>, n3: seq<int>,
-  horizon: int, R: int
-)
-  requires ValidTopology(alive, n0, n1, n2, n3)
-  requires ComponentClosed(alive, comp, n0, n1, n2, n3)
-  requires |bioIds| == |alive| && |st0.roots| == |alive| && |st0.dists| == |alive|
-  requires horizon >= 1
-  requires IsGhostRoot(R, alive, bioIds, comp)
-  ensures GhostEradicated(R, alive, comp, PoleSteps(horizon + 1, alive, bioIds, st0, n0, n1, n2, n3, horizon))
-{
-  GhostLyapunovInduction(horizon + 1, R, alive, bioIds, comp, st0, n0, n1, n2, n3, horizon);
-}
-
-// ── THEOREM 2: True-Head Anchoring, Geodesic Wave & Planarian Bisection ─────
-
-predicate IsMaxHead(head: int, alive: seq<bool>, bioIds: seq<int>, comp: seq<bool>)
-  requires |alive| == |bioIds| == |comp|
-{
-  0 <= head < |alive| && alive[head] && comp[head] &&
-  forall k :: 0 <= k < |alive| && alive[k] && comp[k] && k != head ==> bioIds[k] < bioIds[head]
-}
-
-predicate NoRootExceeds(maxId: int, alive: seq<bool>, comp: seq<bool>, st: PoleGridOut)
-  requires |alive| == |comp| == |st.roots| == |st.dists|
-{
-  forall k :: 0 <= k < |alive| && alive[k] && comp[k] ==> st.roots[k] <= maxId
-}
-
-/**
- * Once all ghost roots above `bioIds[head]` are flushed (which Theorem 1
- * guarantees after `horizon + 1` steps), the true Head locks permanently to
- * `(bioIds[head], 0)` and no higher root can ever re-emerge!
- */
-lemma Theorem_TrueHeadAnchoring(
-  head: int,
-  alive: seq<bool>, bioIds: seq<int>, comp: seq<bool>, st: PoleGridOut,
-  n0: seq<int>, n1: seq<int>, n2: seq<int>, n3: seq<int>,
-  horizon: int
-)
-  requires ValidTopology(alive, n0, n1, n2, n3)
-  requires ComponentClosed(alive, comp, n0, n1, n2, n3)
-  requires |bioIds| == |alive| && |st.roots| == |alive| && |st.dists| == |alive|
-  requires horizon >= 1
-  requires IsMaxHead(head, alive, bioIds, comp)
-  requires NoRootExceeds(bioIds[head], alive, comp, st)
-  ensures NoRootExceeds(bioIds[head], alive, comp, PoleRound(alive, bioIds, st, n0, n1, n2, n3, horizon))
-  ensures PoleRound(alive, bioIds, st, n0, n1, n2, n3, horizon).roots[head] == bioIds[head]
-  ensures PoleRound(alive, bioIds, st, n0, n1, n2, n3, horizon).dists[head] == 0
-{
-  var nxt := PoleRound(alive, bioIds, st, n0, n1, n2, n3, horizon);
-  forall k | 0 <= k < |alive| && alive[k] && comp[k]
-    ensures nxt.roots[k] <= bioIds[head]
+  componentClosed_ensures(alive, comp, n0, n1, n2, n3);
+  forall k | 0 <= k < |alive| && alive[k] && comp[k] && nxt.roots[k] == R
+    ensures nxt.dists[k] >= t
+    ensures t <= horizon
   {
     stepPoleCell_ensures(
       alive[k], bioIds[k],
-      nbAliveAt(alive, n0[k]), nbIntAt(st.roots, n0[k]), nbIntAt(st.dists, n0[k]),
-      nbAliveAt(alive, n1[k]), nbIntAt(st.roots, n1[k]), nbIntAt(st.dists, n1[k]),
-      nbAliveAt(alive, n2[k]), nbIntAt(st.roots, n2[k]), nbIntAt(st.dists, n2[k]),
-      nbAliveAt(alive, n3[k]), nbIntAt(st.roots, n3[k]), nbIntAt(st.dists, n3[k]),
+      nbAliveAt(alive, n0[k]), nbIntAt(prev.roots, n0[k]), nbIntAt(prev.dists, n0[k]),
+      nbAliveAt(alive, n1[k]), nbIntAt(prev.roots, n1[k]), nbIntAt(prev.dists, n1[k]),
+      nbAliveAt(alive, n2[k]), nbIntAt(prev.roots, n2[k]), nbIntAt(prev.dists, n2[k]),
+      nbAliveAt(alive, n3[k]), nbIntAt(prev.roots, n3[k]), nbIntAt(prev.dists, n3[k]),
       horizon);
   }
-  stepPoleCell_ensures(
-    alive[head], bioIds[head],
-    nbAliveAt(alive, n0[head]), nbIntAt(st.roots, n0[head]), nbIntAt(st.dists, n0[head]),
-    nbAliveAt(alive, n1[head]), nbIntAt(st.roots, n1[head]), nbIntAt(st.dists, n1[head]),
-    nbAliveAt(alive, n2[head]), nbIntAt(st.roots, n2[head]), nbIntAt(st.dists, n2[head]),
-    nbAliveAt(alive, n3[head]), nbIntAt(st.roots, n3[head]), nbIntAt(st.dists, n3[head]),
-    horizon);
 }
 
-/**
- * Geodesic Wave Expansion Step: if a live neighbor `nb` of live cell `k` holds
- * `(bioIds[head], d)` with `0 <= d < horizon` and no root exceeds `bioIds[head]`,
- * then in the next tick cell `k` adopts `bioIds[head]` with `dist <= d + 1`!
- */
-lemma Theorem_GeodesicWaveStep(
+lemma GeodesicWaveStep(
   head: int, k: int, nb: int,
   alive: seq<bool>, bioIds: seq<int>, comp: seq<bool>, st: PoleGridOut,
   n0: seq<int>, n1: seq<int>, n2: seq<int>, n3: seq<int>,
   horizon: int
 )
-  requires ValidTopology(alive, n0, n1, n2, n3)
-  requires ComponentClosed(alive, comp, n0, n1, n2, n3)
+  requires validTopology(alive, n0, n1, n2, n3)
+  requires componentClosed(alive, comp, n0, n1, n2, n3)
   requires |bioIds| == |alive| && |st.roots| == |alive| && |st.dists| == |alive|
-  requires horizon >= 1
-  requires IsMaxHead(head, alive, bioIds, comp)
-  requires NoRootExceeds(bioIds[head], alive, comp, st)
+  requires horizon >= 1 && isMaxHead(head, alive, bioIds, comp)
+  requires noRootExceeds(bioIds[head], alive, comp, st)
   requires 0 <= k < |alive| && alive[k] && comp[k]
-  requires 0 <= nb < |alive| && alive[nb] && IsNeighbor(k, nb, n0, n1, n2, n3)
+  requires 0 <= nb < |alive| && alive[nb] && isNeighbor(k, nb, n0, n1, n2, n3)
   requires st.roots[nb] == bioIds[head] && 0 <= st.dists[nb] < horizon
-  ensures PoleRound(alive, bioIds, st, n0, n1, n2, n3, horizon).roots[k] == bioIds[head]
-  ensures PoleRound(alive, bioIds, st, n0, n1, n2, n3, horizon).dists[k] <= st.dists[nb] + 1
+  ensures stepPoleGrid(alive, bioIds, st.roots, st.dists, n0, n1, n2, n3, horizon).roots[k] == bioIds[head]
+  ensures stepPoleGrid(alive, bioIds, st.roots, st.dists, n0, n1, n2, n3, horizon).dists[k] <= st.dists[nb] + 1
 {
-  var nxt := PoleRound(alive, bioIds, st, n0, n1, n2, n3, horizon);
-  Theorem_TrueHeadAnchoring(head, alive, bioIds, comp, st, n0, n1, n2, n3, horizon);
-  // Show absorbPoleNeighbor never loses a better-or-equal candidate
+  var nxt := stepPoleGrid(alive, bioIds, st.roots, st.dists, n0, n1, n2, n3, horizon);
+  theorem_trueHeadAnchoring_ensures(head, alive, bioIds, comp, st, n0, n1, n2, n3, horizon);
   var s0 := absorbPoleNeighbor(bioIds[k], 0, nbAliveAt(alive, n0[k]), nbIntAt(st.roots, n0[k]), nbIntAt(st.dists, n0[k]), horizon);
   var s1 := absorbPoleNeighbor(s0.root, s0.dist, nbAliveAt(alive, n1[k]), nbIntAt(st.roots, n1[k]), nbIntAt(st.dists, n1[k]), horizon);
   var s2 := absorbPoleNeighbor(s1.root, s1.dist, nbAliveAt(alive, n2[k]), nbIntAt(st.roots, n2[k]), nbIntAt(st.dists, n2[k]), horizon);
@@ -955,289 +1348,81 @@ lemma Theorem_GeodesicWaveStep(
   assert nxt.roots[k] == s3.root && nxt.dists[k] == s3.dist;
   assert s3.root <= bioIds[head];
   if nb == n0[k] {
-    assert s0.root >= bioIds[head];
-    assert s0.root == bioIds[head] ==> s0.dist <= st.dists[nb] + 1;
+    assert s0.root >= bioIds[head] && (s0.root == bioIds[head] ==> s0.dist <= st.dists[nb] + 1);
     assert s1.root >= s0.root && (s1.root == s0.root ==> s1.dist <= s0.dist);
     assert s2.root >= s1.root && (s2.root == s1.root ==> s2.dist <= s1.dist);
     assert s3.root >= s2.root && (s3.root == s2.root ==> s3.dist <= s2.dist);
   } else if nb == n1[k] {
-    assert s1.root >= bioIds[head];
-    assert s1.root == bioIds[head] ==> s1.dist <= st.dists[nb] + 1;
+    assert s1.root >= bioIds[head] && (s1.root == bioIds[head] ==> s1.dist <= st.dists[nb] + 1);
     assert s2.root >= s1.root && (s2.root == s1.root ==> s2.dist <= s1.dist);
     assert s3.root >= s2.root && (s3.root == s2.root ==> s3.dist <= s2.dist);
   } else if nb == n2[k] {
-    assert s2.root >= bioIds[head];
-    assert s2.root == bioIds[head] ==> s2.dist <= st.dists[nb] + 1;
+    assert s2.root >= bioIds[head] && (s2.root == bioIds[head] ==> s2.dist <= st.dists[nb] + 1);
     assert s3.root >= s2.root && (s3.root == s2.root ==> s3.dist <= s2.dist);
   } else {
     assert nb == n3[k];
-    assert s3.root >= bioIds[head];
-    assert s3.root == bioIds[head] ==> s3.dist <= st.dists[nb] + 1;
+    assert s3.root >= bioIds[head] && (s3.root == bioIds[head] ==> s3.dist <= st.dists[nb] + 1);
   }
 }
 
-/**
- * MASTER THEOREM 2 (Planarian Bisection Twin-Regeneration):
- * If a surgical cut splits the tissue into TWO disconnected components `compA`
- * and `compB` with respective local maximal cells `headA` and `headB`, then
- * from ANY corrupted state `st0` (including when `compB` still remembers `headA`!),
- * after `horizon + 2` synchronous ticks:
- *   - BOTH fragments have flushed all foreign/ghost roots above their own Head, AND
- *   - BOTH fragments independently lock to their own Heads:
- *     `roots[headA] == bioIds[headA], dists[headA] == 0` AND
- *     `roots[headB] == bioIds[headB], dists[headB] == 0`!
- */
-lemma Theorem_PlanarianBisection(
-  headA: int, headB: int,
-  alive: seq<bool>, bioIds: seq<int>, compA: seq<bool>, compB: seq<bool>, st0: PoleGridOut,
-  n0: seq<int>, n1: seq<int>, n2: seq<int>, n3: seq<int>,
-  horizon: int
-)
-  requires ValidTopology(alive, n0, n1, n2, n3)
-  requires ComponentClosed(alive, compA, n0, n1, n2, n3)
-  requires ComponentClosed(alive, compB, n0, n1, n2, n3)
-  requires |bioIds| == |alive| && |st0.roots| == |alive| && |st0.dists| == |alive|
-  requires horizon >= 1
-  requires IsMaxHead(headA, alive, bioIds, compA)
-  requires IsMaxHead(headB, alive, bioIds, compB)
-  ensures var stFinal := PoleSteps(horizon + 2, alive, bioIds, st0, n0, n1, n2, n3, horizon);
-    NoRootExceeds(bioIds[headA], alive, compA, stFinal) &&
-    NoRootExceeds(bioIds[headB], alive, compB, stFinal) &&
-    stFinal.roots[headA] == bioIds[headA] && stFinal.dists[headA] == 0 &&
-    stFinal.roots[headB] == bioIds[headB] && stFinal.dists[headB] == 0
-{
-  var stMid := PoleSteps(horizon + 1, alive, bioIds, st0, n0, n1, n2, n3, horizon);
-  forall k | 0 <= k < |alive| && alive[k] && compA[k]
-    ensures stMid.roots[k] <= bioIds[headA]
-  {
-    if stMid.roots[k] > bioIds[headA] {
-      Theorem_GhostRootEradication(alive, bioIds, compA, st0, n0, n1, n2, n3, horizon, stMid.roots[k]);
-      assert false;
-    }
-  }
-  forall k | 0 <= k < |alive| && alive[k] && compB[k]
-    ensures stMid.roots[k] <= bioIds[headB]
-  {
-    if stMid.roots[k] > bioIds[headB] {
-      Theorem_GhostRootEradication(alive, bioIds, compB, st0, n0, n1, n2, n3, horizon, stMid.roots[k]);
-      assert false;
-    }
-  }
-  Theorem_TrueHeadAnchoring(headA, alive, bioIds, compA, stMid, n0, n1, n2, n3, horizon);
-  Theorem_TrueHeadAnchoring(headB, alive, bioIds, compB, stMid, n0, n1, n2, n3, horizon);
-}
-
-// ── THEOREM 3: Signal Wave Self-Stabilization & Inductive DAG Soundness ─────
-
-function SignalRound(
-  alive: seq<bool>,
-  organs: seq<int>,
-  chanId: int,
-  op: int,
-  constVal: int,
-  inputVal: int,
-  in1Vals: seq<int>,
-  in2Vals: seq<int>,
-  st: SignalGridOut,
-  n0: seq<int>, n1: seq<int>, n2: seq<int>, n3: seq<int>,
-  horizon: int
-): SignalGridOut
-  requires ValidTopology(alive, n0, n1, n2, n3)
-  requires |organs| == |alive| && |in1Vals| == |alive| && |in2Vals| == |alive|
-  requires |st.vals| == |alive| && |st.hops| == |alive|
-  requires horizon >= 1
-  ensures |SignalRound(alive, organs, chanId, op, constVal, inputVal, in1Vals, in2Vals, st, n0, n1, n2, n3, horizon).vals| == |alive|
-  ensures |SignalRound(alive, organs, chanId, op, constVal, inputVal, in1Vals, in2Vals, st, n0, n1, n2, n3, horizon).hops| == |alive|
-{
-  SignalGridOut(
-    seq(|alive|, k requires 0 <= k < |alive| =>
-      stepSignalCell(
-        alive[k], organs[k] == chanId,
-        evalOp(op, in1Vals[k], in2Vals[k], constVal, inputVal),
-        nbAliveAt(alive, n0[k]), nbIntAt(st.vals, n0[k]), nbIntAt(st.hops, n0[k]),
-        nbAliveAt(alive, n1[k]), nbIntAt(st.vals, n1[k]), nbIntAt(st.hops, n1[k]),
-        nbAliveAt(alive, n2[k]), nbIntAt(st.vals, n2[k]), nbIntAt(st.hops, n2[k]),
-        nbAliveAt(alive, n3[k]), nbIntAt(st.vals, n3[k]), nbIntAt(st.hops, n3[k]),
-        horizon
-      ).val),
-    seq(|alive|, k requires 0 <= k < |alive| =>
-      stepSignalCell(
-        alive[k], organs[k] == chanId,
-        evalOp(op, in1Vals[k], in2Vals[k], constVal, inputVal),
-        nbAliveAt(alive, n0[k]), nbIntAt(st.vals, n0[k]), nbIntAt(st.hops, n0[k]),
-        nbAliveAt(alive, n1[k]), nbIntAt(st.vals, n1[k]), nbIntAt(st.hops, n1[k]),
-        nbAliveAt(alive, n2[k]), nbIntAt(st.vals, n2[k]), nbIntAt(st.hops, n2[k]),
-        nbAliveAt(alive, n3[k]), nbIntAt(st.vals, n3[k]), nbIntAt(st.hops, n3[k]),
-        horizon
-      ).hop)
-  )
-}
-
-function SignalSteps(
+lemma PoleStepsUnfold(
   t: nat,
-  alive: seq<bool>,
-  organs: seq<int>,
-  chanId: int,
-  op: int,
-  constVal: int,
-  inputVal: int,
-  in1Vals: seq<int>,
-  in2Vals: seq<int>,
-  st0: SignalGridOut,
-  n0: seq<int>, n1: seq<int>, n2: seq<int>, n3: seq<int>,
-  horizon: int
-): SignalGridOut
-  requires ValidTopology(alive, n0, n1, n2, n3)
-  requires |organs| == |alive| && |in1Vals| == |alive| && |in2Vals| == |alive|
-  requires |st0.vals| == |alive| && |st0.hops| == |alive|
-  requires horizon >= 1
-  ensures |SignalSteps(t, alive, organs, chanId, op, constVal, inputVal, in1Vals, in2Vals, st0, n0, n1, n2, n3, horizon).vals| == |alive|
-  ensures |SignalSteps(t, alive, organs, chanId, op, constVal, inputVal, in1Vals, in2Vals, st0, n0, n1, n2, n3, horizon).hops| == |alive|
-  decreases t
-{
-  if t == 0 then st0
-  else SignalRound(
-    alive, organs, chanId, op, constVal, inputVal, in1Vals, in2Vals,
-    SignalSteps(t - 1, alive, organs, chanId, op, constVal, inputVal, in1Vals, in2Vals, st0, n0, n1, n2, n3, horizon),
-    n0, n1, n2, n3, horizon)
-}
-
-/**
- * Signal Lyapunov Invariant: every live cell in `comp` whose hop count is < cleanRadius
- * carries the EXACT mathematically specified value `targetVal`.
- */
-predicate SignalCleanBelow(
-  targetVal: int, cleanRadius: int,
-  alive: seq<bool>, comp: seq<bool>, st: SignalGridOut
-)
-  requires |alive| == |comp| == |st.vals| == |st.hops|
-{
-  forall k :: 0 <= k < |alive| && alive[k] && comp[k] && st.hops[k] < cleanRadius ==> st.vals[k] == targetVal
-}
-
-/**
- * Inductive DAG Bridge: if upstream signal channels have stabilized across
- * organ `chanId` to `(v1, v2)`, every live cell in organ `chanId` computes
- * the exact functional spec value `targetVal = evalOp(op, v1, v2, constVal, inputVal)`.
- */
-predicate SourcesComputeTarget(
-  targetVal: int,
-  alive: seq<bool>, comp: seq<bool>, organs: seq<int>, chanId: int,
-  op: int, constVal: int, inputVal: int,
-  in1Vals: seq<int>, in2Vals: seq<int>
-)
-  requires |alive| == |comp| == |organs| == |in1Vals| == |in2Vals|
-{
-  forall k :: 0 <= k < |alive| && alive[k] && comp[k] && organs[k] == chanId ==>
-    evalOp(op, in1Vals[k], in2Vals[k], constVal, inputVal) == targetVal
-}
-
-lemma SignalCleanBase(
-  targetVal: int,
-  alive: seq<bool>, comp: seq<bool>, organs: seq<int>, chanId: int,
-  op: int, constVal: int, inputVal: int, in1Vals: seq<int>, in2Vals: seq<int>,
-  st0: SignalGridOut,
+  alive: seq<bool>, bioIds: seq<int>, st0: PoleGridOut,
   n0: seq<int>, n1: seq<int>, n2: seq<int>, n3: seq<int>,
   horizon: int
 )
-  requires ValidTopology(alive, n0, n1, n2, n3)
-  requires ComponentClosed(alive, comp, n0, n1, n2, n3)
-  requires |organs| == |alive| && |in1Vals| == |alive| && |in2Vals| == |alive|
-  requires |st0.vals| == |alive| && |st0.hops| == |alive|
-  requires horizon >= 1
-  requires SourcesComputeTarget(targetVal, alive, comp, organs, chanId, op, constVal, inputVal, in1Vals, in2Vals)
-  ensures SignalCleanBelow(targetVal, 1, alive, comp, SignalRound(alive, organs, chanId, op, constVal, inputVal, in1Vals, in2Vals, st0, n0, n1, n2, n3, horizon))
+  requires validTopology(alive, n0, n1, n2, n3)
+  requires |bioIds| == |alive| && |st0.roots| == |alive| && |st0.dists| == |alive|
+  requires horizon >= 1 && t >= 1
+  ensures var prev := poleSteps(t - 1, alive, bioIds, st0, n0, n1, n2, n3, horizon);
+    poleSteps(t, alive, bioIds, st0, n0, n1, n2, n3, horizon) ==
+    stepPoleGrid(alive, bioIds, prev.roots, prev.dists, n0, n1, n2, n3, horizon)
 {
-  var nxt := SignalRound(alive, organs, chanId, op, constVal, inputVal, in1Vals, in2Vals, st0, n0, n1, n2, n3, horizon);
-  forall k | 0 <= k < |alive| && alive[k] && comp[k] && nxt.hops[k] < 1
-    ensures nxt.vals[k] == targetVal
-  {
-    stepSignalCell_ensures(
-      alive[k], organs[k] == chanId,
-      evalOp(op, in1Vals[k], in2Vals[k], constVal, inputVal),
-      nbAliveAt(alive, n0[k]), nbIntAt(st0.vals, n0[k]), nbIntAt(st0.hops, n0[k]),
-      nbAliveAt(alive, n1[k]), nbIntAt(st0.vals, n1[k]), nbIntAt(st0.hops, n1[k]),
-      nbAliveAt(alive, n2[k]), nbIntAt(st0.vals, n2[k]), nbIntAt(st0.hops, n2[k]),
-      nbAliveAt(alive, n3[k]), nbIntAt(st0.vals, n3[k]), nbIntAt(st0.hops, n3[k]),
-      horizon);
-  }
 }
 
-lemma SignalLyapunovStep(
-  targetVal: int, r: int,
-  alive: seq<bool>, comp: seq<bool>, organs: seq<int>, chanId: int,
-  op: int, constVal: int, inputVal: int, in1Vals: seq<int>, in2Vals: seq<int>,
-  st: SignalGridOut,
+lemma {:fuel poleSteps, 0, 0} {:fuel stepPoleGrid, 0, 0} GeodesicPathInduction(
+  head: int, path: seq<int>, len: nat,
+  alive: seq<bool>, bioIds: seq<int>, comp: seq<bool>, st0: PoleGridOut,
   n0: seq<int>, n1: seq<int>, n2: seq<int>, n3: seq<int>,
   horizon: int
 )
-  requires ValidTopology(alive, n0, n1, n2, n3)
-  requires ComponentClosed(alive, comp, n0, n1, n2, n3)
-  requires |organs| == |alive| && |in1Vals| == |alive| && |in2Vals| == |alive|
-  requires |st.vals| == |alive| && |st.hops| == |alive|
-  requires horizon >= 1
-  requires 1 <= r < horizon
-  requires SourcesComputeTarget(targetVal, alive, comp, organs, chanId, op, constVal, inputVal, in1Vals, in2Vals)
-  requires SignalCleanBelow(targetVal, r, alive, comp, st)
-  ensures SignalCleanBelow(targetVal, r + 1, alive, comp, SignalRound(alive, organs, chanId, op, constVal, inputVal, in1Vals, in2Vals, st, n0, n1, n2, n3, horizon))
+  requires validTopology(alive, n0, n1, n2, n3)
+  requires componentClosed(alive, comp, n0, n1, n2, n3)
+  requires |bioIds| == |alive| && |st0.roots| == |alive| && |st0.dists| == |alive|
+  requires horizon >= 1 && isMaxHead(head, alive, bioIds, comp)
+  requires 1 <= len <= |path| && len - 1 <= horizon
+  requires isLivePathPrefix(path, len, alive, comp, n0, n1, n2, n3)
+  requires path[0] == head
+  ensures noRootExceeds(bioIds[head], alive, comp, poleSteps(horizon + 1 + len, alive, bioIds, st0, n0, n1, n2, n3, horizon))
+  ensures poleSteps(horizon + 1 + len, alive, bioIds, st0, n0, n1, n2, n3, horizon).roots[path[len - 1]] == bioIds[head]
+  ensures 0 <= poleSteps(horizon + 1 + len, alive, bioIds, st0, n0, n1, n2, n3, horizon).dists[path[len - 1]] <= len - 1
+  decreases len
 {
-  var nxt := SignalRound(alive, organs, chanId, op, constVal, inputVal, in1Vals, in2Vals, st, n0, n1, n2, n3, horizon);
-  forall k | 0 <= k < |alive| && alive[k] && comp[k] && nxt.hops[k] < r + 1
-    ensures nxt.vals[k] == targetVal
-  {
-    assert nxt.hops[k] < horizon;
-    stepSignalCell_ensures(
-      alive[k], organs[k] == chanId,
-      evalOp(op, in1Vals[k], in2Vals[k], constVal, inputVal),
-      nbAliveAt(alive, n0[k]), nbIntAt(st.vals, n0[k]), nbIntAt(st.hops, n0[k]),
-      nbAliveAt(alive, n1[k]), nbIntAt(st.vals, n1[k]), nbIntAt(st.hops, n1[k]),
-      nbAliveAt(alive, n2[k]), nbIntAt(st.vals, n2[k]), nbIntAt(st.hops, n2[k]),
-      nbAliveAt(alive, n3[k]), nbIntAt(st.vals, n3[k]), nbIntAt(st.hops, n3[k]),
-      horizon);
-  }
-}
-
-/**
- * MASTER THEOREM 3 (Universal Self-Stabilizing Signal Wave Soundness):
- * From ANY corrupted memory state `st0` (arbitrary vals & arbitrary hops),
- * after `t` ticks (`1 <= t <= horizon`), EVERY live cell in `comp` with
- * `hop < t` carries the EXACT compiled value `targetVal`!
- * In particular, at `t = horizon`, EVERY reachable live cell (`hop < horizon`)
- * across any wound/hole topology provably holds `targetVal`.
- */
-lemma Theorem_SignalWaveSelfStabilization(
-  t: nat, targetVal: int,
-  alive: seq<bool>, comp: seq<bool>, organs: seq<int>, chanId: int,
-  op: int, constVal: int, inputVal: int, in1Vals: seq<int>, in2Vals: seq<int>,
-  st0: SignalGridOut,
-  n0: seq<int>, n1: seq<int>, n2: seq<int>, n3: seq<int>,
-  horizon: int
-)
-  requires ValidTopology(alive, n0, n1, n2, n3)
-  requires ComponentClosed(alive, comp, n0, n1, n2, n3)
-  requires |organs| == |alive| && |in1Vals| == |alive| && |in2Vals| == |alive|
-  requires |st0.vals| == |alive| && |st0.hops| == |alive|
-  requires horizon >= 1
-  requires 1 <= t <= horizon
-  requires SourcesComputeTarget(targetVal, alive, comp, organs, chanId, op, constVal, inputVal, in1Vals, in2Vals)
-  ensures SignalCleanBelow(targetVal, t, alive, comp, SignalSteps(t, alive, organs, chanId, op, constVal, inputVal, in1Vals, in2Vals, st0, n0, n1, n2, n3, horizon))
-  decreases t
-{
-  if t == 1 {
-    SignalCleanBase(targetVal, alive, comp, organs, chanId, op, constVal, inputVal, in1Vals, in2Vals, st0, n0, n1, n2, n3, horizon);
+  var t: nat := horizon + 1 + len;
+  if len == 1 {
+    var stMid := poleSteps(horizon + 1, alive, bioIds, st0, n0, n1, n2, n3, horizon);
+    forall k | 0 <= k < |alive| && alive[k] && comp[k]
+      ensures stMid.roots[k] <= bioIds[head]
+    {
+      if stMid.roots[k] > bioIds[head] {
+        theorem_ghostRootEradication_ensures(alive, bioIds, comp, st0, n0, n1, n2, n3, horizon, stMid.roots[k]);
+        assert false;
+      }
+    }
+    PoleStepsUnfold(t, alive, bioIds, st0, n0, n1, n2, n3, horizon);
+    theorem_trueHeadAnchoring_ensures(head, alive, bioIds, comp, stMid, n0, n1, n2, n3, horizon);
   } else {
-    Theorem_SignalWaveSelfStabilization(t - 1, targetVal, alive, comp, organs, chanId, op, constVal, inputVal, in1Vals, in2Vals, st0, n0, n1, n2, n3, horizon);
-    var prev := SignalSteps(t - 1, alive, organs, chanId, op, constVal, inputVal, in1Vals, in2Vals, st0, n0, n1, n2, n3, horizon);
-    SignalLyapunovStep(targetVal, t - 1, alive, comp, organs, chanId, op, constVal, inputVal, in1Vals, in2Vals, prev, n0, n1, n2, n3, horizon);
+    assert isLivePathPrefix(path, len - 1, alive, comp, n0, n1, n2, n3);
+    GeodesicPathInduction(head, path, len - 1, alive, bioIds, comp, st0, n0, n1, n2, n3, horizon);
+    var prev := poleSteps(horizon + len, alive, bioIds, st0, n0, n1, n2, n3, horizon);
+    PoleStepsUnfold(t, alive, bioIds, st0, n0, n1, n2, n3, horizon);
+    stepPoleGrid_ensures(alive, bioIds, prev.roots, prev.dists, n0, n1, n2, n3, horizon);
+    theorem_trueHeadAnchoring_ensures(head, alive, bioIds, comp, prev, n0, n1, n2, n3, horizon);
+    GeodesicWaveStep(head, path[len - 1], path[len - 2], alive, bioIds, comp, prev, n0, n1, n2, n3, horizon);
   }
 }
 
-/**
- * Signal Wave Reachability Step: once a live neighbor `nb` has `hop == d < horizon - 1`,
- * cell `k` achieves `hop <= d + 1` in the very next tick (proving signals automatically
- * reroute around excised holes along shortest surviving paths!).
- */
-lemma Theorem_SignalWaveRerouting(
+lemma SignalWaveReroutingStep(
   k: int, nb: int,
   alive: seq<bool>, organs: seq<int>, chanId: int,
   op: int, constVal: int, inputVal: int, in1Vals: seq<int>, in2Vals: seq<int>,
@@ -1245,16 +1430,15 @@ lemma Theorem_SignalWaveRerouting(
   n0: seq<int>, n1: seq<int>, n2: seq<int>, n3: seq<int>,
   horizon: int
 )
-  requires ValidTopology(alive, n0, n1, n2, n3)
+  requires validTopology(alive, n0, n1, n2, n3)
   requires |organs| == |alive| && |in1Vals| == |alive| && |in2Vals| == |alive|
-  requires |st.vals| == |alive| && |st.hops| == |alive|
-  requires horizon >= 1
+  requires |st.vals| == |alive| && |st.hops| == |alive| && horizon >= 1
   requires 0 <= k < |alive| && alive[k]
-  requires 0 <= nb < |alive| && alive[nb] && IsNeighbor(k, nb, n0, n1, n2, n3)
+  requires 0 <= nb < |alive| && alive[nb] && isNeighbor(k, nb, n0, n1, n2, n3)
   requires 0 <= st.hops[nb] < horizon
-  ensures SignalRound(alive, organs, chanId, op, constVal, inputVal, in1Vals, in2Vals, st, n0, n1, n2, n3, horizon).hops[k] <= st.hops[nb] + 1
+  ensures stepSignalGrid(alive, organs, chanId, op, constVal, inputVal, in1Vals, in2Vals, st.vals, st.hops, n0, n1, n2, n3, horizon).hops[k] <= st.hops[nb] + 1
 {
-  var nxt := SignalRound(alive, organs, chanId, op, constVal, inputVal, in1Vals, in2Vals, st, n0, n1, n2, n3, horizon);
+  var nxt := stepSignalGrid(alive, organs, chanId, op, constVal, inputVal, in1Vals, in2Vals, st.vals, st.hops, n0, n1, n2, n3, horizon);
   if organs[k] == chanId {
     assert nxt.hops[k] == 0;
   } else {
@@ -1262,34 +1446,34 @@ lemma Theorem_SignalWaveRerouting(
     var s1 := absorbSignalNeighbor(s0.val, s0.hop, nbAliveAt(alive, n1[k]), nbIntAt(st.vals, n1[k]), nbIntAt(st.hops, n1[k]), horizon);
     var s2 := absorbSignalNeighbor(s1.val, s1.hop, nbAliveAt(alive, n2[k]), nbIntAt(st.vals, n2[k]), nbIntAt(st.hops, n2[k]), horizon);
     var s3 := absorbSignalNeighbor(s2.val, s2.hop, nbAliveAt(alive, n3[k]), nbIntAt(st.vals, n3[k]), nbIntAt(st.hops, n3[k]), horizon);
-    assert nxt.hops[k] == s3.hop;
-    assert s3.hop <= s2.hop <= s1.hop <= s0.hop;
+    assert nxt.hops[k] == s3.hop && s3.hop <= s2.hop <= s1.hop <= s0.hop;
   }
 }
 
-/**
- * MASTER THEOREM 4 (Byzantine Fault Masking):
- * Up to 1 arbitrary unbounded corruption in a 3-cell quorum (or 2 corruptions
- * in a 5-cell von Neumann quorum) is masked with zero residual error.
- */
-lemma Theorem_ByzantineQuorumMasking(v: int, bad1: int, bad2: int)
-  ensures majority3(v, v, bad1) == v
-  ensures majority3(v, bad1, v) == v
-  ensures majority3(bad1, v, v) == v
-  ensures median3(v, v, bad1) == v
-  ensures median3(v, bad1, v) == v
-  ensures median3(bad1, v, v) == v
-  ensures majority5(v, v, v, bad1, bad2) == v
-  ensures majority5(v, bad1, v, bad2, v) == v
-  ensures majority5(bad1, bad2, v, v, v) == v
+lemma SignalPathHopInduction(
+  path: seq<int>, len: nat,
+  alive: seq<bool>, comp: seq<bool>, organs: seq<int>, chanId: int,
+  op: int, constVal: int, inputVal: int, in1Vals: seq<int>, in2Vals: seq<int>,
+  st0: SignalGridOut,
+  n0: seq<int>, n1: seq<int>, n2: seq<int>, n3: seq<int>,
+  horizon: int
+)
+  requires validTopology(alive, n0, n1, n2, n3)
+  requires componentClosed(alive, comp, n0, n1, n2, n3)
+  requires |organs| == |alive| && |in1Vals| == |alive| && |in2Vals| == |alive|
+  requires |st0.vals| == |alive| && |st0.hops| == |alive| && horizon >= 1
+  requires 1 <= len <= |path| && len <= horizon
+  requires isLivePathPrefix(path, len, alive, comp, n0, n1, n2, n3)
+  requires organs[path[0]] == chanId
+  ensures signalSteps(len, alive, organs, chanId, op, constVal, inputVal, in1Vals, in2Vals, st0, n0, n1, n2, n3, horizon).hops[path[len - 1]] <= len - 1
+  decreases len
 {
-  majority3_ensures(v, v, bad1);
-  majority3_ensures(v, bad1, v);
-  majority3_ensures(bad1, v, v);
-  median3_ensures(v, v, bad1);
-  median3_ensures(v, bad1, v);
-  median3_ensures(bad1, v, v);
-  majority5_ensures(v, v, v, bad1, bad2);
-  majority5_ensures(v, bad1, v, bad2, v);
-  majority5_ensures(bad1, bad2, v, v, v);
+  if len == 1 {
+    var st1 := signalSteps(1, alive, organs, chanId, op, constVal, inputVal, in1Vals, in2Vals, st0, n0, n1, n2, n3, horizon);
+    assert st1.hops[path[0]] == 0;
+  } else {
+    SignalPathHopInduction(path, len - 1, alive, comp, organs, chanId, op, constVal, inputVal, in1Vals, in2Vals, st0, n0, n1, n2, n3, horizon);
+    var prev := signalSteps(len - 1, alive, organs, chanId, op, constVal, inputVal, in1Vals, in2Vals, st0, n0, n1, n2, n3, horizon);
+    SignalWaveReroutingStep(path[len - 1], path[len - 2], alive, organs, chanId, op, constVal, inputVal, in1Vals, in2Vals, prev, n0, n1, n2, n3, horizon);
+  }
 }

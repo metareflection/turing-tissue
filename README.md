@@ -23,17 +23,17 @@ Live Observatory: **[turing-tissue.metareflection.club](https://turing-tissue.me
 
 ## Machine-Checked Formal Guarantees (LemmaScript → Dafny 4.11)
 
-The live browser canvas directly executes the **exact TypeScript kernel** in [`src/core/tissueKernel.ts`](src/core/tissueKernel.ts), verified via LemmaScript into [`src/core/tissueKernel.dfy`](src/core/tissueKernel.dfy) (**75 verified, 0 errors**, strictly additions-only, zero `assume`, zero axioms):
+The live browser canvas directly executes the **exact TypeScript kernel** in [`src/core/tissueKernel.ts`](src/core/tissueKernel.ts)—where all 7 self-stabilization theorem lemmas are declared directly in TypeScript and discharged via LemmaScript into [`src/core/tissueKernel.dfy`](src/core/tissueKernel.dfy) (**99 verified, 0 errors**, strictly additions-only, zero `assume`, zero axioms):
 
-| Theorem / Contract | Proven Guarantee |
+| TS Lemma / Contract | Proven Guarantee |
 |---|---|
-| `Theorem_GhostRootEradication` | From *any* arbitrary corrupted state (including fake `dist = 0` or negative distances), every Ghost Root's minimum distance across any closed component strictly increases `+1/tick` and is 100% annihilated in `≤ horizon + 1` ticks. |
-| `Theorem_TrueHeadAnchoring` & `Theorem_GeodesicWaveStep` | Once ghost roots flush, the true maximal cell in every fragment locks permanently to `(bioId, 0)` and floods exact shortest-path geodesic distances outward. |
-| `Theorem_PlanarianBisection` | Severing the tissue into disjoint components `compA`, `compB` guarantees *both* halves flush foreign roots independently and elect their own distinct Heads in `≤ horizon + 2` ticks. |
+| `theorem_ghostRootEradication` | From *any* arbitrary corrupted state (including fake `dist = 0` or negative distances), every Ghost Root's minimum distance across any closed component strictly increases `+1/tick` and is 100% annihilated in `≤ horizon + 1` ticks. |
+| `theorem_trueHeadAnchoring` & `theorem_geodesicPathConvergence` | Once ghost roots flush, the true maximal cell in every fragment locks permanently to `(bioId, 0)` and every cell reachable along a surviving live path of length `L ≤ horizon` converges to `root == bioIds[head]` with `dist ≤ L` within `(horizon + 2) + L` ticks from arbitrary `st0`. |
+| `theorem_planarianBisection` | Severing the tissue into disjoint components `compA`, `compB` guarantees *both* halves flush foreign roots independently and elect their own distinct Heads in `≤ horizon + 2` ticks. |
 | `morphCoordDiff` & `classifyOrganCell` | Manhattan geodesic cancellation `(dA - dB + span) · 500 / span` guarantees bounded `[0..1000]` coordinates anchored to `0` at Pole A, `500` at midpoint, and `1000` at Pole B. |
-| `Theorem_SignalWaveSelfStabilization` & `Theorem_SignalWaveRerouting` | For each DAG organ `k`, `SignalCleanBelow(targetVal, t)` advances `+1/tick`, flushing arbitrary signal corruption and routing true waves around holes along shortest surviving paths. |
+| `theorem_signalWaveSelfStabilization` & `theorem_signalPathConvergence` | From *any* corrupted signal state, any cell reachable along a surviving live path of length `L < horizon` around wounds from an Organ-`k` cell achieves `hop ≤ L` and exact `val == targetVal` in `L + 1` ticks. |
 | `isValidDAG` & `evalDAG` | Validates topological acyclicity and establishes exact functional reference semantics for every compiled organ. |
-| `Theorem_ByzantineQuorumMasking` | `majority3`, `median3`, and `majority5` mask 1-of-3 and 2-of-5 unbounded Byzantine faults with zero residual error. |
+| `theorem_byzantineQuorumMasking` | `majority3`, `median3`, and `majority5` mask 1-of-3 and 2-of-5 unbounded Byzantine faults with zero residual error. |
 
 ---
 

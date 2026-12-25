@@ -33,7 +33,7 @@
       <div class="topbar-right">
         <div class="verified-pill" title="src/core/tissueKernel.ts machine-checked via LemmaScript → Dafny 4.11">
           <span class="dot-verified"></span>
-          <span>DAFNY · 75 PROOFS · 0 ERRORS</span>
+          <span>DAFNY · 99 PROOFS · 0 ERRORS</span>
         </div>
         <div id="health-pill" class="health-pill healthy">✓ CONVERGED</div>
       </div>
@@ -173,15 +173,15 @@
           <div class="panel">
             <div class="panel-header">
               <span>MACHINE-CHECKED THEOREMS</span>
-              <span class="panel-badge badge-green">75 verified · 0 errors</span>
+              <span class="panel-badge badge-green">99 verified · 0 errors</span>
             </div>
             <p class="proof-intro">
-              This browser executes the <strong>exact TypeScript kernel</strong> (<code>src/core/tissueKernel.ts</code>) verified via LemmaScript → Dafny 4.11 (strictly additions-only, zero <code>assume</code>, zero axioms).
+              This browser executes the <strong>exact TypeScript kernel</strong> (<code>src/core/tissueKernel.ts</code>)—including all 7 self-stabilization theorem lemmas declared in TS and verified via LemmaScript → Dafny 4.11 (additions-only, zero <code>assume</code>, zero axioms).
             </p>
             <div class="theorem-list">
               <div class="theorem-item" id="thm-ghost">
                 <div class="thm-head">
-                  <span class="thm-title">Theorem_GhostRootEradication</span>
+                  <span class="thm-title">theorem_ghostRootEradication</span>
                   <span class="thm-state ok" id="thm-ghost-badge">SATISFIED</span>
                 </div>
                 <div class="thm-desc">
@@ -191,21 +191,21 @@
 
               <div class="theorem-item" id="thm-bisect">
                 <div class="thm-head">
-                  <span class="thm-title">Theorem_PlanarianBisection</span>
+                  <span class="thm-title">theorem_planarianBisection &amp; geodesicPath</span>
                   <span class="thm-state ok" id="thm-bisect-badge">ACTIVE</span>
                 </div>
                 <div class="thm-desc">
-                  Severing the sheet into disjoint components <code>compA</code>, <code>compB</code> causes BOTH fragments to flush foreign roots independently and lock to distinct local Heads, Tails, and proportional <code>[0..1000]²</code> body plans.
+                  Severing the sheet into disjoint components <code>compA</code>, <code>compB</code> causes BOTH fragments to flush foreign roots independently, lock to distinct local Heads, and converge along every surviving geodesic path.
                 </div>
               </div>
 
               <div class="theorem-item" id="thm-signal">
                 <div class="thm-head">
-                  <span class="thm-title">Theorem_SignalWaveSelfStabilization</span>
+                  <span class="thm-title">theorem_signalPathConvergence</span>
                   <span class="thm-state ok" id="thm-signal-badge">CONVERGED</span>
                 </div>
                 <div class="thm-desc">
-                  For each DAG organ <code>k</code>, <code>SignalCleanBelow(targetVal, t)</code> advances <code>+1/tick</code>, flushing all corrupted signals and rerouting waves around surgical holes along shortest surviving paths.
+                  From arbitrary corrupted signals, any cell reachable along a surviving path of length <code>L &lt; H</code> around wounds achieves <code>hop ≤ L</code> and exact <code>val == targetVal</code> in <code>L + 1</code> ticks.
                 </div>
               </div>
 
@@ -215,13 +215,13 @@
                   <span class="thm-state ok">PROVEN</span>
                 </div>
                 <div class="thm-desc">
-                  Manhattan geodesic cancellation <code>(dA - dB + span)·500 / span</code> recovers exact undistorted <code>[0..1000]²</code> coordinates; topological acyclicity guarantees inductive soundness against <code>evalDAG</code>.
+                  Manhattan geodesic cancellation <code>(dA - dB + span)·500 / span</code> recovers exact undistorted <code>[0..1000]²</code> coordinates; topological acyclicity guarantees sound reference evaluation via <code>evalDAG</code>.
                 </div>
               </div>
 
               <div class="theorem-item">
                 <div class="thm-head">
-                  <span class="thm-title">Theorem_ByzantineQuorumMasking</span>
+                  <span class="thm-title">theorem_byzantineQuorumMasking</span>
                   <span class="thm-state ok">PROVEN</span>
                 </div>
                 <div class="thm-desc">

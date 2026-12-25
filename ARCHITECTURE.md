@@ -10,9 +10,9 @@ For the conceptual walkthrough and mathematical derivations, see [TUTORIAL.md](T
 
 | Path | Role | Verification Status |
 |---|---|---|
-| [`src/core/tissueKernel.ts`](src/core/tissueKernel.ts) | All local cellular transitions (Layers 1–4), DAG validation, and reference interpreter | **Verified** (LemmaScript source of truth) |
-| [`src/core/tissueKernel.dfy.gen`](src/core/tissueKernel.dfy.gen) | Auto-generated Dafny model from `tissueKernel.ts` (never hand-edited) | **Generated** (`lsc gen-check`) |
-| [`src/core/tissueKernel.dfy`](src/core/tissueKernel.dfy) | `.dfy.gen` + additions-only multi-step self-stabilization theorems | **Verified** (`75 verified, 0 errors`, zero `assume`/axioms) |
+| [`src/core/tissueKernel.ts`](src/core/tissueKernel.ts) | All local cellular transitions (Layers 1–4), predicates, multi-step iterators, and all 7 theorem lemmas | **Verified** (LemmaScript source of truth) |
+| [`src/core/tissueKernel.dfy.gen`](src/core/tissueKernel.dfy.gen) | Auto-generated Dafny model + theorem targets from `tissueKernel.ts` (never hand-edited) | **Generated** (`lsc gen-check`) |
+| [`src/core/tissueKernel.dfy`](src/core/tissueKernel.dfy) | `.dfy.gen` + additions-only proof bodies discharging all generated theorem lemmas | **Verified** (`99 verified, 0 errors`, zero `assume`/axioms) |
 | [`src/compiler/dsl.ts`](src/compiler/dsl.ts) | Tissue DSL parser, 5 preset circuits, topological layer & 2D fate-map compiler | Unverified shell (calls verified `isValidDAG` & `evalDAG`) |
 | [`src/sim/tissueEngine.ts`](src/sim/tissueEngine.ts) | Live `48×30` grid runner, surgical tools, mitosis/radiation, ground-truth BFS/Lyapunov oracle | Unverified shell (delegates every cell step to `tissueKernel.ts`) |
 | [`web/index.html`](web/index.html) | Static dark-field Observatory layout (canvas stage, toolbars, 3-tab sidebar) | Unverified UI |
@@ -45,7 +45,7 @@ The browser executes the **exact** [`src/core/tissueKernel.ts`](src/core/tissueK
                  |                           \                   /
            dafny verify                       \                 /
                  v                             v               v
-       75 verified, 0 errors                      web/app.ts
+       99 verified, 0 errors                      web/app.ts
                                           (60 FPS Canvas 2D + DOM)
 ```
 
@@ -55,27 +55,25 @@ The browser executes the **exact** [`src/core/tissueKernel.ts`](src/core/tissueK
 
 All cellular state updates are flat-array, coordinate-free functions over an arbitrary 4-neighbor graph (`n0..n3`, `-1` for borders) and liveness mask (`alive: boolean[]`).
 
-### Executable TypeScript Kernels — [`src/core/tissueKernel.ts`](src/core/tissueKernel.ts)
+### Executable TypeScript Kernels & Lemmas — [`src/core/tissueKernel.ts`](src/core/tissueKernel.ts)
 - **Layer 1 — Pole Election & Ghost Flushing:**
-  [`poleBetter`](src/core/tissueKernel.ts#L40), [`absorbPoleNeighbor`](src/core/tissueKernel.ts#L49), [`stepPoleCell`](src/core/tissueKernel.ts#L83), [`stepPoleGrid`](src/core/tissueKernel.ts#L136)
+  [`poleBetter`](src/core/tissueKernel.ts#L46), [`absorbPoleNeighbor`](src/core/tissueKernel.ts#L55), [`stepPoleCell`](src/core/tissueKernel.ts#L89), [`stepPoleGrid`](src/core/tissueKernel.ts#L137) (`//@ pure` → Dafny `function by method`)
 - **Layer 2 — Scale-Invariant Morphogenesis:**
-  [`morphCoord`](src/core/tissueKernel.ts#L216), [`morphCoordDiff`](src/core/tissueKernel.ts#L236) (Manhattan geodesic cancellation), [`frenchFlagBin`](src/core/tissueKernel.ts#L259), [`classifyOrganCell`](src/core/tissueKernel.ts#L274)
+  [`morphCoord`](src/core/tissueKernel.ts#L208), [`morphCoordDiff`](src/core/tissueKernel.ts#L227) (Manhattan geodesic cancellation), [`frenchFlagBin`](src/core/tissueKernel.ts#L244), [`classifyOrganCell`](src/core/tissueKernel.ts#L258)
 - **Layer 3 — Compiled DAG Semantics & Signal Waves:**
-  [`evalOp`](src/core/tissueKernel.ts#L311), [`isValidDAG`](src/core/tissueKernel.ts#L334), [`evalDAG`](src/core/tissueKernel.ts#L357), [`absorbSignalNeighbor`](src/core/tissueKernel.ts#L398), [`stepSignalCell`](src/core/tissueKernel.ts#L435), [`stepSignalGrid`](src/core/tissueKernel.ts#L474)
+  [`evalOp`](src/core/tissueKernel.ts#L292), [`isValidDAG`](src/core/tissueKernel.ts#L312), [`evalDAG`](src/core/tissueKernel.ts#L332), [`absorbSignalNeighbor`](src/core/tissueKernel.ts#L370), [`stepSignalCell`](src/core/tissueKernel.ts#L399), [`stepSignalGrid`](src/core/tissueKernel.ts#L433) (`//@ pure` → Dafny `function by method`)
 - **Layer 4 — Byzantine Quorum Filters:**
-  [`majority3`](src/core/tissueKernel.ts#L559), [`median3`](src/core/tissueKernel.ts#L571), [`majority5`](src/core/tissueKernel.ts#L593)
-
-### Additions-Only Multi-Step Theorems — [`src/core/tissueKernel.dfy`](src/core/tissueKernel.dfy)
-- **Topology & Pure Multi-Step Models:**
-  [`ValidTopology`](src/core/tissueKernel.dfy#L555), [`ComponentClosed`](src/core/tissueKernel.dfy#L575), [`PoleRound`](src/core/tissueKernel.dfy#L592), [`PoleSteps`](src/core/tissueKernel.dfy#L627), [`StepPoleGridMatchesRound`](src/core/tissueKernel.dfy#L647), [`SignalRound`](src/core/tissueKernel.dfy#L975), [`SignalSteps`](src/core/tissueKernel.dfy#L1019)
-- **Ghost-Root Lyapunov Eradication:**
-  [`GhostBaseStep`](src/core/tissueKernel.dfy#L702) → [`GhostLyapunovStep`](src/core/tissueKernel.dfy#L733) → [`GhostLyapunovInduction`](src/core/tissueKernel.dfy#L764) → [`Theorem_GhostRootEradication`](src/core/tissueKernel.dfy#L796)
-- **Head Anchoring, Geodesic Expansion, & Planarian Bisection:**
-  [`Theorem_TrueHeadAnchoring`](src/core/tissueKernel.dfy#L831), [`Theorem_GeodesicWaveStep`](src/core/tissueKernel.dfy#L873), [`Theorem_PlanarianBisection`](src/core/tissueKernel.dfy#L933)
-- **Signal Wave Self-Stabilization & Wound Detouring:**
-  [`SignalCleanBase`](src/core/tissueKernel.dfy#L1078) → [`SignalLyapunovStep`](src/core/tissueKernel.dfy#L1109) → [`Theorem_SignalWaveSelfStabilization`](src/core/tissueKernel.dfy#L1151), [`Theorem_SignalWaveRerouting`](src/core/tissueKernel.dfy#L1183)
-- **Byzantine Fault Masking:**
-  [`Theorem_ByzantineQuorumMasking`](src/core/tissueKernel.dfy#L1218)
+  [`majority3`](src/core/tissueKernel.ts#L515), [`median3`](src/core/tissueKernel.ts#L524), [`majority5`](src/core/tissueKernel.ts#L543)
+- **Predicates & Multi-Step Iterators (Executable Pure TS):**
+  [`validTopology`](src/core/tissueKernel.ts#L588), [`componentClosed`](src/core/tissueKernel.ts#L628), [`isLivePathPrefix`](src/core/tissueKernel.ts#L640), [`poleSteps`](src/core/tissueKernel.ts#L763), [`signalSteps`](src/core/tissueKernel.ts#L837)
+- **Master Theorem Lemmas (Declared in TS, Discharged in [`tissueKernel.dfy`](src/core/tissueKernel.dfy)):**
+  - [`theorem_ghostRootEradication`](src/core/tissueKernel.ts#L866) → [`theorem_ghostRootEradication_ensures`](src/core/tissueKernel.dfy#L664)
+  - [`theorem_trueHeadAnchoring`](src/core/tissueKernel.ts#L886) → [`theorem_trueHeadAnchoring_ensures`](src/core/tissueKernel.dfy#L690)
+  - [`theorem_geodesicPathConvergence`](src/core/tissueKernel.ts#L912) → [`theorem_geodesicPathConvergence_ensures`](src/core/tissueKernel.dfy#L740)
+  - [`theorem_planarianBisection`](src/core/tissueKernel.ts#L937) → [`theorem_planarianBisection_ensures`](src/core/tissueKernel.dfy#L771)
+  - [`theorem_signalWaveSelfStabilization`](src/core/tissueKernel.ts#L965) → [`theorem_signalWaveSelfStabilization_ensures`](src/core/tissueKernel.dfy#L825)
+  - [`theorem_signalPathConvergence`](src/core/tissueKernel.ts#L992) → [`theorem_signalPathConvergence_ensures`](src/core/tissueKernel.dfy#L878)
+  - [`theorem_byzantineQuorumMasking`](src/core/tissueKernel.ts#L1019) → [`theorem_byzantineQuorumMasking_ensures`](src/core/tissueKernel.dfy#L903)
 
 ---
 
@@ -84,10 +82,11 @@ All cellular state updates are flat-array, coordinate-free functions over an arb
 | Area | Status | Notes |
 |---|---|---|
 | Single-step bounds, zero-distance / source authenticity, `isValidDAG`, `evalDAG`, `morphCoordDiff`, `majority3`/`median3`/`majority5` | **Machine-checked in Dafny** | Verified directly on generated code from `tissueKernel.ts`. |
-| Multi-step ghost eradication (`≤ H+1`), Planarian bisection (`≤ H+2`), single-channel signal stabilization (`SignalCleanBelow`), wound rerouting | **Machine-checked in Dafny** | Additions-only lemmas in `tissueKernel.dfy`; zero `assume` / axioms. |
-| Method-to-function bridge | **Proven for poles; informal for signals** | `StepPoleGridMatchesRound` links `stepPoleGrid` to `PoleRound`; `SignalRound` mirrors `stepSignalGrid`'s cellwise `ensures` identically. |
+| Imperative-to-functional equivalence for `stepPoleGrid` & `stepSignalGrid` | **Machine-checked in Dafny** | Both compile via `//@ pure` to `function by method`, proving the executable TS `while` loops match their cellwise `seq` specs. |
+| Multi-step ghost eradication (`≤ H+1`), Planarian bisection (`≤ H+2`), geodesic path convergence (`≤ H+2+L`), signal wave cleaning & end-to-end wound-path convergence (`≤ L+1`) | **Machine-checked in Dafny** | Theorem statements live directly in `tissueKernel.ts`; additions-only proof bodies in `tissueKernel.dfy`; zero `assume` / axioms; synchronous rounds. |
+| Exact geodesic lower bound against false Head clones (`(bioIds[head], 0)` planted on a non-head cell) | **Informal** | `theorem_geodesicPathConvergence` proves the upper bound (`dist ≤ L`); flushing a false lower distance for `bioIds[head]` follows from `Zero-Distance Authenticity` but isn't yet a separate lemma. |
 | Arithmetic precision | **Trusted gap (Dafny `int` vs JS `number`)** | Proofs use unbounded integers; JS loses exact integer precision past `2^53 - 1` (e.g., deep `mul` chains). |
-| Multi-layer DAG composition & organ non-emptiness | **Informal + runtime-tested** | `Theorem_SignalWaveSelfStabilization` assumes upstream channels hold `evalDAG` (`SourcesComputeTarget`) and that a surviving fragment is large enough to instantiate every organ. |
+| Multi-layer DAG composition & organ non-emptiness | **Informal + runtime-tested** | `theorem_signalPathConvergence` assumes upstream channels hold `evalDAG` (`sourcesComputeTarget`) and that a surviving fragment is large enough to instantiate every organ. |
 | DSL compiler, simulation loop, telemetry oracle, Canvas UI, Node type-stripping | **Unverified TypeScript** | Checked by the 10-scenario runtime survival suite in [`test/verify_and_test.ts`](test/verify_and_test.ts). |
 
 ---
